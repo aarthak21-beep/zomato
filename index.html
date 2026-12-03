@@ -5124,7 +5124,44 @@
             }
 
             if (data.settings) {
-              AppState.settings = { ...AppState.settings, ...data.settings };
+              if (typeof data.settings !== "object" || Array.isArray(data.settings)) {
+                throw new Error("Invalid settings in backup");
+              }
+              const incoming = data.settings;
+              const safeSettings = {};
+              if (incoming.defaultMonthlyTarget !== undefined) {
+                const target = Number(incoming.defaultMonthlyTarget);
+                if (!Number.isFinite(target) || target < 0 || target > 100000000) throw new Error("Invalid monthly target in backup");
+                safeSettings.defaultMonthlyTarget = target;
+              }
+              if (incoming.currency !== undefined) {
+                if (typeof incoming.currency !== "string" || incoming.currency.length > 8) throw new Error("Invalid currency in backup");
+                safeSettings.currency = incoming.currency;
+              }
+              if (incoming.rounding !== undefined) {
+                if (!["round", "decimal"].includes(incoming.rounding)) throw new Error("Invalid rounding mode in backup");
+                safeSettings.rounding = incoming.rounding;
+              }
+              if (incoming.formulaTotal !== undefined) {
+                if (typeof incoming.formulaTotal !== "string" || incoming.formulaTotal.length > 40) throw new Error("Invalid total formula in backup");
+                safeSettings.formulaTotal = incoming.formulaTotal;
+              }
+              if (incoming.shifts !== undefined) {
+                if (!Array.isArray(incoming.shifts) || incoming.shifts.length !== 3 ||
+                    incoming.shifts.some(value => typeof value !== "string" || value.length > 24)) throw new Error("Invalid shifts in backup");
+                safeSettings.shifts = incoming.shifts;
+              }
+              if (incoming.columns !== undefined) {
+                if (!Array.isArray(incoming.columns) || incoming.columns.length < 1 || incoming.columns.length > 30 ||
+                    incoming.columns.some(col => !col || typeof col !== "object" || Array.isArray(col) ||
+                      typeof col.id !== "string" || !/^[a-z0-9_-]{1,40}$/i.test(col.id) ||
+                      typeof col.label !== "string" || col.label.length > 50 ||
+                      typeof col.visible !== "boolean" || typeof col.numeric !== "boolean")) {
+                  throw new Error("Invalid columns in backup");
+                }
+                safeSettings.columns = incoming.columns;
+              }
+              AppState.settings = { ...AppState.settings, ...safeSettings };
               localStorage.setItem("zomato_settings", JSON.stringify(AppState.settings));
             }
             if (data.allMonths) {
