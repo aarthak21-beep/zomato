@@ -3275,7 +3275,11 @@
         const container = document.getElementById("toast-container");
         const toast = document.createElement("div");
         toast.className = `toast toast-${type}`;
-        toast.innerHTML = `<span>${type === "success" ? "✓" : "⚠️"}</span> <span>${message}</span>`;
+        const icon = document.createElement("span");
+        icon.textContent = type === "success" ? "✓" : "⚠️";
+        const text = document.createElement("span");
+        text.textContent = String(message);
+        toast.append(icon, document.createTextNode(" "), text);
         container.appendChild(toast);
         setTimeout(() => toast.remove(), 3200);
       }
@@ -3375,6 +3379,11 @@
           const callbackName = "zomatoSheetCb_" + Date.now() + "_" + Math.random().toString(36).slice(2);
           const script = document.createElement("script");
           const requestUrl = new URL(config.url);
+          if (requestUrl.protocol !== "https:" || requestUrl.hostname !== "script.google.com" ||
+              !requestUrl.pathname.startsWith("/macros/s/")) {
+            reject(new Error("Use a valid HTTPS Google Apps Script web app URL"));
+            return;
+          }
           Object.entries(params).forEach(([key, value]) => {
             requestUrl.searchParams.set(key, typeof value === "string" ? value : JSON.stringify(value));
           });
@@ -3494,7 +3503,7 @@
             isLoggedIn: AppState.auth.isLoggedIn
           }));
           localStorage.setItem("zomato_settings", JSON.stringify(AppState.settings));
-          triggerSavedIndicator(true);
+          triggerSavedIndicator(false);
         } catch (e) {
           console.error("Error saving settings", e);
         }
@@ -3529,7 +3538,7 @@
         const key = getMonthStorageKey(year, month);
         try {
           localStorage.setItem(key, JSON.stringify(AppState.monthData));
-          triggerSavedIndicator(true);
+          triggerSavedIndicator(false);
         } catch (e) {
           console.error("Error saving month data", e);
         }
@@ -4048,10 +4057,13 @@
         AppState.settings.columns.forEach((col) => {
           const label = document.createElement("label");
           label.className = "col-checkbox-label";
-          label.innerHTML = `
-            <input type="checkbox" id="col-cb-${col.id}" ${col.visible ? "checked" : ""} />
-            <span>${col.label}</span>
-          `;
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.id = "col-cb-" + String(col.id);
+          checkbox.checked = !!col.visible;
+          const text = document.createElement("span");
+          text.textContent = String(col.label ?? "");
+          label.append(checkbox, text);
           container.appendChild(label);
         });
       }
@@ -4882,11 +4894,6 @@
           exportTimestamp: new Date().toISOString(),
           version: "1.0",
           settings: AppState.settings,
-          auth: {
-            username: AppState.auth.username,
-            passwordHash: AppState.auth.passwordHash,
-            recoveryPin: AppState.auth.recoveryPin || ""
-          },
           allMonths: {}
         };
 
@@ -5120,16 +5127,18 @@
               AppState.settings = { ...AppState.settings, ...data.settings };
               localStorage.setItem("zomato_settings", JSON.stringify(AppState.settings));
             }
-            if (data.auth) {
-              AppState.auth.username = data.auth.username || AppState.auth.username;
-              AppState.auth.passwordHash = data.auth.passwordHash || AppState.auth.passwordHash;
-              AppState.auth.recoveryPin = data.auth.recoveryPin || AppState.auth.recoveryPin || "";
-              localStorage.setItem("zomato_auth", JSON.stringify(AppState.auth));
-            }
-
             if (data.allMonths) {
-              Object.keys(data.allMonths).forEach((key) => {
-                localStorage.setItem(key, JSON.stringify(data.allMonths[key]));
+              if (!data.allMonths || typeof data.allMonths !== "object" || Array.isArray(data.allMonths)) {
+                throw new Error("Invalid monthly data in backup");
+              }
+              Object.entries(data.allMonths).forEach(([key, monthData]) => {
+                const match = /^zomato_data_(\\d{4})_(\\d{1,2})$/.exec(key);
+                if (!match) return;
+                const year = Number(match[1]), month = Number(match[2]);
+                if (year < 2000 || year > 2100 || month < 0 || month > 11 ||
+                    !monthData || typeof monthData !== "object" || Array.isArray(monthData) ||
+                    !monthData.days || typeof monthData.days !== "object" || Array.isArray(monthData.days)) return;
+                localStorage.setItem(key, JSON.stringify(monthData));
               });
             }
 
