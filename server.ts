@@ -1,31 +1,24 @@
-import express from 'express';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import 'dotenv/config';
+import { timingSafeEqual } from 'node:crypto';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+const API_TOKEN = process.env.TRACKER_API_TOKEN || '';
 
-app.use(express.json({ limit: '10mb' }));
+app.disable('x-powered-by');
+app.use(express.json({ limit: '1mb', strict: true }));
 
-// Persistent storage file path
 const DATA_DIR = path.resolve(__dirname, 'data');
 const STORE_FILE = path.resolve(DATA_DIR, 'tracker_store.json');
 
-// Ensure data directory exists
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-}
-
-// Initial default database structure
 interface TrackerStore {
-  auth: {
-    username: string;
-    passwordHash: string;
-  };
+  auth: { username: string; passwordHash: string };
   settings: {
     defaultMonthlyTarget: number;
     currency: string;
@@ -39,10 +32,8 @@ interface TrackerStore {
 }
 
 const DEFAULT_STORE: TrackerStore = {
-  auth: {
-    username: 'rider',
-    passwordHash: 'zomato2026',
-  },
+  // The browser PIN is not server authentication. Never seed a usable credential.
+  auth: { username: '', passwordHash: '' },
   settings: {
     defaultMonthlyTarget: 50000,
     currency: '₹',
@@ -64,155 +55,173 @@ const DEFAULT_STORE: TrackerStore = {
       { id: 'diff', label: 'DIFF', visible: true, numeric: true },
     ],
   },
-  months: {
-    '2026_2': {
-      monthlyTarget: 50000,
-      days: {
-        1: { shift1: 'Zomato', shift2: 'Zomato', shift3: 'Zomato', zomato: 1725 },
-        2: { shift1: 'Zomato', shift2: 'Zomato', shift3: 'Zomato', zomato: 1831 },
-      },
-    },
-  },
+  months: {},
   lastUpdated: new Date().toISOString(),
 };
 
+function isRecord(value: unknown): value is Record<string, any> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 function readStore(): TrackerStore {
+  if (!fs.existsSync(STORE_FILE)) return structuredClone(DEFAULT_STORE);
+  const parsed: unknown = JSON.parse(fs.readFileSync(STORE_FILE, 'utf-8'));
+  if (!isRecord(parsed)) throw new Error('Tracker data file has an invalid format');
+  return {
+    ...structuredClone(DEFAULT_STORE),
+    ...parsed,
+    auth: { ...DEFAULT_STORE.auth, ...(isRecord(parsed.auth) ? parsed.auth : {}) },
+    settings: { ...DEFAULT_STORE.settings, ...(isRecord(parsed.settings) ? parsed.settings : {}) },
+    months: isRecord(parsed.months) ? parsed.months : {},
+  } as TrackerStore;
+}
+
+function writeStore(store: TrackerStore): void {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  store.lastUpdated = new Date().toISOString();
+  const tempFile = STORE_FILE + '.' + process.pid + '.tmp';
+  fs.writeFileSync(tempFile, JSON.stringify(store, null, 2), { encoding: 'utf-8', mode: 0o600 });
+  fs.renameSync(tempFile, STORE_FILE);
+}
+
+function requireApiToken(req: Request, res: Response, next: NextFunction): void {
+  if (API_TOKEN.length < 32) {
+    res.status(503).json({ success: false, error: 'Server API is disabled. Configure TRACKER_API_TOKEN with 32+ characters.' });
+    return;
+  }
+  const header = req.header('authorization') || '';
+  const supplied = header.startsWith('Bearer ') ? header.slice(7) : '';
+  const expectedBuffer = Buffer.from(API_TOKEN);
+  const suppliedBuffer = Buffer.from(supplied);
+  if (suppliedBuffer.length !== expectedBuffer.length || !timingSafeEqual(suppliedBuffer, expectedBuffer)) {
+    res.status(401).json({ success: false, error: 'Unauthorized' });
+    return;
+  }
+  next();
+}
+
+function validMonthKey(key: string): boolean {
+  const match = /^(\d{4})_(\d{1,2})$/.exec(key);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  return year >= 2000 && year <= 2100 && month >= 0 && month <= 11;
+}
+
+function validateMonthData(value: unknown): value is Record<string, any> {
+  if (!isRecord(value) || !isRecord(value.days)) return false;
+  if (value.monthlyTarget !== undefined &&
+      (!Number.isFinite(Number(value.monthlyTarget)) || Number(value.monthlyTarget) < 0)) return false;
+  return Object.entries(value.days).every(([day, entry]) => {
+    const dayNumber = Number(day);
+    if (!Number.isInteger(dayNumber) || dayNumber < 1 || dayNumber > 31 || !isRecord(entry)) return false;
+    return entry.zomato === undefined ||
+      (Number.isFinite(Number(entry.zomato)) && Number(entry.zomato) >= 0);
+  });
+}
+
+if (!fs.existsSync(STORE_FILE)) writeStore(structuredClone(DEFAULT_STORE));
+
+// Current frontend syncs through Google Apps Script; these legacy server APIs
+// are opt-in and fail closed until a strong bearer token is configured.
+app.use('/api', requireApiToken);
+
+app.get('/api/sync', (_req, res, next) => {
   try {
-    if (fs.existsSync(STORE_FILE)) {
-      const content = fs.readFileSync(STORE_FILE, 'utf-8');
-      return { ...DEFAULT_STORE, ...JSON.parse(content) };
+    const store = readStore();
+    // Do not expose credential fields in sync responses.
+    res.json({ success: true, data: { settings: store.settings, months: store.months, lastUpdated: store.lastUpdated } });
+  } catch (error) { next(error); }
+});
+
+app.post('/api/sync', (req, res, next) => {
+  try {
+    const body = req.body ?? {};
+    if (body.settings !== undefined && !isRecord(body.settings)) {
+      res.status(400).json({ success: false, error: 'settings must be an object' }); return;
     }
-  } catch (err) {
-    console.error('Error reading store file:', err);
-  }
-  return { ...DEFAULT_STORE };
-}
+    if (body.months !== undefined && (!isRecord(body.months) ||
+        !Object.entries(body.months).every(([key, value]) => validMonthKey(key) && validateMonthData(value)))) {
+      res.status(400).json({ success: false, error: 'months contains invalid month data' }); return;
+    }
+    const store = readStore();
+    if (body.settings) store.settings = { ...store.settings, ...body.settings };
+    if (body.months) store.months = { ...store.months, ...body.months };
+    writeStore(store);
+    res.json({ success: true, lastUpdated: store.lastUpdated });
+  } catch (error) { next(error); }
+});
 
-function writeStore(store: TrackerStore) {
+app.post('/api/month/:year/:month', (req, res, next) => {
   try {
-    store.lastUpdated = new Date().toISOString();
-    fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), 'utf-8');
-  } catch (err) {
-    console.error('Error writing store file:', err);
-  }
-}
+    const key = req.params.year + '_' + req.params.month;
+    if (!validMonthKey(key) || !validateMonthData(req.body)) {
+      res.status(400).json({ success: false, error: 'Invalid year, month, or month data' }); return;
+    }
+    const store = readStore();
+    store.months[key] = req.body;
+    writeStore(store);
+    res.json({ success: true, key, lastUpdated: store.lastUpdated });
+  } catch (error) { next(error); }
+});
 
-// Initialize file if not existing
-if (!fs.existsSync(STORE_FILE)) {
-  writeStore(DEFAULT_STORE);
-}
+// Retired: the old handler stored a raw password in a field named passwordHash.
+app.post('/api/auth/update', (_req, res) => {
+  res.status(410).json({ success: false, error: 'Legacy credential endpoint retired.' });
+});
 
-// --- API ROUTES FOR SEAMLESS SYNC ACROSS MOBILE & LAPTOP ---
+app.post('/api/reset', (req, res, next) => {
+  try {
+    const body = req.body ?? {};
+    const store = readStore();
+    if (body.scope === 'month') {
+      const key = String(body.year) + '_' + String(body.month);
+      if (!validMonthKey(key)) { res.status(400).json({ success: false, error: 'Invalid year or month' }); return; }
+      delete store.months[key];
+    } else if (body.scope === 'all') {
+      store.months = {};
+    } else {
+      res.status(400).json({ success: false, error: 'scope must be month or all' }); return;
+    }
+    writeStore(store);
+    res.json({ success: true, lastUpdated: store.lastUpdated });
+  } catch (error) { next(error); }
+});
 
-// 1. Get full sync data (called on app open or refresh)
-app.get('/api/sync', (req, res) => {
-  const store = readStore();
-  res.json({
-    success: true,
-    data: store,
+app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  console.error('Request failed:', error);
+  if (res.headersSent) return;
+  const isJsonError = error instanceof SyntaxError;
+  res.status(isJsonError ? 400 : 500).json({
+    success: false,
+    error: isJsonError ? 'Invalid JSON request body' : 'Internal server error',
   });
 });
 
-// 2. Push full or partial sync data
-app.post('/api/sync', (req, res) => {
-  const { auth, settings, months } = req.body;
-  const store = readStore();
-
-  if (auth) {
-    if (auth.username) store.auth.username = auth.username;
-    if (auth.passwordHash) store.auth.passwordHash = auth.passwordHash;
-  }
-  if (settings) {
-    store.settings = { ...store.settings, ...settings };
-  }
-  if (months) {
-    store.months = { ...store.months, ...months };
-  }
-
-  writeStore(store);
-  res.json({
-    success: true,
-    lastUpdated: store.lastUpdated,
-    data: store,
-  });
-});
-
-// 3. Save single month data instantly
-app.post('/api/month/:year/:month', (req, res) => {
-  const { year, month } = req.params;
-  const monthData = req.body;
-  const store = readStore();
-
-  const key = `${year}_${month}`;
-  store.months[key] = monthData;
-
-  writeStore(store);
-  res.json({
-    success: true,
-    key,
-    lastUpdated: store.lastUpdated,
-  });
-});
-
-// 4. Update credentials
-app.post('/api/auth/update', (req, res) => {
-  const { username, newPassword } = req.body;
-  const store = readStore();
-
-  if (username) store.auth.username = username;
-  if (newPassword) store.auth.passwordHash = newPassword;
-
-  writeStore(store);
-  res.json({ success: true });
-});
-
-// 5. Reset data
-app.post('/api/reset', (req, res) => {
-  const { scope, year, month } = req.body;
-  const store = readStore();
-
-  if (scope === 'month' && year !== undefined && month !== undefined) {
-    delete store.months[`${year}_${month}`];
-  } else if (scope === 'all') {
-    store.months = {};
-  }
-
-  writeStore(store);
-  res.json({ success: true });
-});
-
-// Mount Vite or serve static assets
-async function startServer() {
-  const isProduction = process.env.NODE_ENV === 'production';
-
-  if (!isProduction) {
+async function startServer(): Promise<void> {
+  if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
+    const vite = await createViteServer({ server: { middlewareMode: true }, appType: 'spa' });
     app.use(vite.middlewares);
     app.use('*', async (req, res, next) => {
-      const url = req.originalUrl;
       try {
         let template = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf-8');
-        template = await vite.transformIndexHtml(url, template);
+        template = await vite.transformIndexHtml(req.originalUrl, template);
         res.status(200).set({ 'Content-Type': 'text/html' }).end(template);
-      } catch (e) {
-        vite.ssrFixStacktrace(e as Error);
-        next(e);
+      } catch (error) {
+        vite.ssrFixStacktrace(error as Error);
+        next(error);
       }
     });
   } else {
-    app.use(express.static(path.resolve(__dirname, 'dist')));
-    app.get('*', (req, res) => {
-      res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
-    });
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => res.sendFile(path.resolve(distDir, 'index.html')));
   }
-
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Zomato Earning Tracker server running on port ${PORT}`);
-  });
+  app.listen(PORT, '0.0.0.0', () => console.log('MotiX tracker server running on port ' + PORT));
 }
 
-startServer();
+startServer().catch((error) => {
+  console.error('Failed to start server:', error);
+  process.exitCode = 1;
+});
