@@ -3252,7 +3252,7 @@
       const AppState = {
         auth: {
           username: "rider",
-          passwordHash: "zomato2026",
+          passwordHash: "",
           recoveryPin: "",
           isLoggedIn: false
         },
@@ -3326,7 +3326,7 @@
           if (authRaw) {
             const parsed = JSON.parse(authRaw);
             AppState.auth.username = parsed.username || "rider";
-            AppState.auth.passwordHash = parsed.passwordHash || "zomato2026";
+            AppState.auth.passwordHash = "";
             AppState.auth.recoveryPin = parsed.recoveryPin || "";
             AppState.auth.isLoggedIn = !!parsed.isLoggedIn;
           }
