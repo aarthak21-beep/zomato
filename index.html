@@ -3819,7 +3819,7 @@
         const dp=document.getElementById("mx-daily-profit");
         if(dp) dp.textContent=formatCurrency(dailyEarn-dailyManual);
         const dpn=document.getElementById("mx-daily-profit-note");
-        if(dpn) dpn.textContent=formatCurrency(dailyEarn)+" income − "+formatCurrency(dailyManual)+" logged expenses · day "+day+" (bike rent excluded from dashboard)
+        if(dpn) dpn.textContent=formatCurrency(dailyEarn)+" income − "+formatCurrency(dailyManual)+" logged expenses · day "+day+" (bike rent excluded from dashboard)";
         let yearTotal=0,yearExpenses=0,monthsFound=0;
         const monthTotals=[];
         for(let mm=0;mm<12;mm++){
