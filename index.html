@@ -2820,6 +2820,17 @@
                 None logged yet
               </div>
             </div>
+            <!-- 9. Fund in Hand -->
+            <div class="kpi-card" data-dashboard-widget="fund-in-hand">
+              <div class="kpi-title">
+                <span>Fund in Hand</span>
+                <span>💵</span>
+              </div>
+              <div class="kpi-value tabular-nums" id="kpi-fund-in-hand">₹0</div>
+              <div class="kpi-subtext" id="kpi-fund-in-hand-note">
+                Earnings + extra income − all expenses
+              </div>
+            </div>
           </div>
 
           <section id="motix-insights" style="margin:0 0 1.5rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;">
@@ -4685,6 +4696,19 @@
         const totalExpenses = manualExpenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
           + bikeRentExpenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
         const netProfit = calcData.grandTotalActual - totalExpenses;
+        const personalExpensesTotal = (Array.isArray(AppState.monthData.personalExpenses) ? AppState.monthData.personalExpenses : [])
+          .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+        const extraIncomeTotal = (Array.isArray(AppState.monthData.extraIncome) ? AppState.monthData.extraIncome : [])
+          .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+        const fundInHand = calcData.grandTotalActual + extraIncomeTotal - totalExpenses - personalExpensesTotal;
+        const fundEl = document.getElementById("kpi-fund-in-hand");
+        if (fundEl) {
+          fundEl.textContent = formatCurrency(fundInHand);
+          fundEl.style.color = fundInHand < 0 ? "var(--red-neg)" : "var(--green-pos)";
+        }
+        const fundNote = document.getElementById("kpi-fund-in-hand-note");
+        if (fundNote) fundNote.textContent = formatCurrency(calcData.grandTotalActual + extraIncomeTotal) + " income − " + formatCurrency(totalExpenses + personalExpensesTotal) + " expenses";
+
         const today = new Date();
         const isSelectedCurrentMonth = today.getFullYear() === AppState.currentYear && today.getMonth() === AppState.currentMonth;
         const todayData = AppState.monthData.days[today.getDate()] || {};
