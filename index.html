@@ -2788,7 +2788,7 @@
             <div class="table-top-actions">
               <div>
                 <div class="table-heading">Expense Tracker &amp; Net Profit</div>
-                <div class="table-meta-text">Log work-related expenses for the selected month. Net profit = earnings − expenses.</div>
+                <div class="table-meta-text">Electric bike rent is auto-calculated on active workdays from daily earnings: below ₹350 = ₹197, ₹350–₹999.99 = ₹172, ₹1,000+ = ₹152. Off days are not charged. Net profit = earnings − expenses.</div>
               </div>
             </div>
             <div class="kpi-grid" style="margin:0 0 1rem;">
@@ -4196,8 +4196,31 @@
       }
 
       // --- EXPENSE TRACKER ---
+      function getElectricBikeRent(earning) {
+        const amount = Number(earning) || 0;
+        if (amount < 350) return 197;
+        if (amount < 1000) return 172;
+        return 152;
+      }
+
       function renderExpenseTracker(calcData) {
-        const expenses = Array.isArray(AppState.monthData.expenses) ? AppState.monthData.expenses : [];
+        const manualExpenses = Array.isArray(AppState.monthData.expenses) ? AppState.monthData.expenses : [];
+        // Charge daily rent only on active workdays; future and Off days are not charged.
+        const bikeRentExpenses = calcData.rows
+          .filter(row => row.total > 0 || row.shift1 !== "Off" || row.shift2 !== "Off" || row.shift3 !== "Off")
+          .map(row => {
+            const dateObj = new Date(AppState.currentYear, AppState.currentMonth, row.dayNum);
+            const date = dateObj.getFullYear() + "-" + String(dateObj.getMonth() + 1).padStart(2, "0") + "-" + String(dateObj.getDate()).padStart(2, "0");
+            return {
+              id: "auto-bike-rent-" + date,
+              date,
+              category: "Electric Bike Daily Rent",
+              note: "Auto · slab based on daily earning (" + formatCurrency(row.total) + ")",
+              amount: getElectricBikeRent(row.total),
+              isAutomatic: true
+            };
+          });
+        const expenses = manualExpenses.concat(bikeRentExpenses);
         const totalExpenses = expenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
         const netProfit = calcData.grandTotalActual - totalExpenses;
         document.getElementById("expense-gross-income").textContent = formatCurrency(calcData.grandTotalActual);
@@ -4231,13 +4254,18 @@
           amountCell.textContent = formatCurrency(Number(item.amount) || 0);
           row.appendChild(amountCell);
           const actionCell = document.createElement("td");
-          const remove = document.createElement("button");
-          remove.type = "button";
-          remove.className = "btn btn-danger btn-sm";
-          remove.textContent = "Delete";
-          remove.dataset.expenseId = String(item.id);
-          remove.setAttribute("aria-label", "Delete expense");
-          actionCell.appendChild(remove);
+          if (item.isAutomatic) {
+            actionCell.textContent = "Auto";
+            actionCell.style.color = "var(--text-muted)";
+          } else {
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "btn btn-danger btn-sm";
+            remove.textContent = "Delete";
+            remove.dataset.expenseId = String(item.id);
+            remove.setAttribute("aria-label", "Delete expense");
+            actionCell.appendChild(remove);
+          }
           row.appendChild(actionCell);
           list.appendChild(row);
         });
