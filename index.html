@@ -3814,13 +3814,12 @@
         if(smart) smart.textContent=isCurrent?(dailyEarn>=dailyTarget&&dailyTarget>0?"Target reached":"Below daily target"):"Selected month";
         const smartNote=document.getElementById("mx-smart-alert-note");
         if(smartNote) smartNote.textContent=isCurrent?"Today "+formatCurrency(dailyEarn)+" / "+formatCurrency(dailyTarget):"Select current month for live alert";
-        const dailyRent=getElectricBikeRent(dailyEarn);
         const manual=(AppState.monthData.expenses||[]).filter(e=>String(e.date||"").slice(0,7)===y+"-"+String(m+1).padStart(2,"0"));
         const dailyManual=manual.filter(e=>Number(String(e.date).slice(8,10))===day).reduce((n,e)=>n+(Number(e.amount)||0),0);
         const dp=document.getElementById("mx-daily-profit");
-        if(dp) dp.textContent=formatCurrency(dailyEarn-dailyRent-dailyManual);
+        if(dp) dp.textContent=formatCurrency(dailyEarn-dailyManual);
         const dpn=document.getElementById("mx-daily-profit-note");
-        if(dpn) dpn.textContent=formatCurrency(dailyEarn)+" income − "+formatCurrency(dailyRent+dailyManual)+" costs · day "+day;
+        if(dpn) dpn.textContent=formatCurrency(dailyEarn)+" income − "+formatCurrency(dailyManual)+" logged expenses · day "+day+" (bike rent excluded from dashboard)
         let yearTotal=0,yearExpenses=0,monthsFound=0;
         const monthTotals=[];
         for(let mm=0;mm<12;mm++){
@@ -5426,8 +5425,7 @@
         document.getElementById("mx-best-day").textContent=best?best.dayOfWeek+" · "+best.dayNum:"—";
         document.getElementById("mx-best-day-note").textContent=best?formatCurrency(best.total)+" earned":"No earnings recorded yet";
         const manual=Array.isArray(AppState.monthData.expenses)?AppState.monthData.expenses:[];
-        const rent=rows.filter(r=>r.dayNum<=elapsed).reduce((n,r)=>n+getElectricBikeRent(r.total),0);
-        const expenseTotal=manual.reduce((n,e)=>n+(Number(e.amount)||0),0)+rent;
+        const expenseTotal=manual.reduce((n,e)=>n+(Number(e.amount)||0),0);
         const expensePct=earned>0?expenseTotal/earned*100:0;
         const alert=document.getElementById("mx-expense-alert");
         alert.textContent=earned>0?expensePct.toFixed(0)+"%":"—";
