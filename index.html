@@ -4579,7 +4579,7 @@
       function initDashboardWidgetControls() {
         const view = document.getElementById("view-tracker");
         if (!view) return;
-        // Remove the old Customize Dashboard list if it exists, but keep each card's Hide control.
+        // Remove the old options list; individual Hide buttons remain available.
         const oldPanel = document.getElementById("dashboard-widget-manager");
         if (oldPanel) oldPanel.remove();
         const widgets = [
@@ -4590,9 +4590,33 @@
           ...view.querySelectorAll("#expense-tracker-card")
         ];
         const saved = (() => {
-          try { return JSON.parse(localStorage.getItem("motix_dashboard_hidden_widgets") || "[]"); }
-          catch (_) { return []; }
+          try {
+            const value = JSON.parse(localStorage.getItem("motix_dashboard_hidden_widgets") || "[]");
+            return Array.isArray(value) ? value : [];
+          } catch (_) { return []; }
         })();
+
+        // One compact restore control replaces the former long checkbox list.
+        let restoreBtn = document.getElementById("motix-restore-hidden-widgets");
+        if (saved.length) {
+          if (!restoreBtn) {
+            restoreBtn = document.createElement("button");
+            restoreBtn.id = "motix-restore-hidden-widgets";
+            restoreBtn.type = "button";
+            restoreBtn.className = "btn btn-secondary btn-sm";
+            restoreBtn.textContent = "Show All Hidden Boxes";
+            restoreBtn.style.cssText = "margin:0 0 12px 0;";
+            restoreBtn.addEventListener("click", () => {
+              try { localStorage.removeItem("motix_dashboard_hidden_widgets"); } catch (_) {}
+              view.querySelectorAll("[data-dashboard-widget]").forEach(el => { el.style.display = ""; });
+              restoreBtn.remove();
+            });
+            view.insertBefore(restoreBtn, view.firstChild);
+          }
+        } else if (restoreBtn) {
+          restoreBtn.remove();
+        }
+
         widgets.forEach((el, i) => {
           const key = "widget-" + i;
           el.dataset.dashboardWidget = key;
@@ -4607,10 +4631,14 @@
             hideBtn.style.cssText = "position:absolute;top:.45rem;right:.45rem;z-index:2;padding:.2rem .5rem;font-size:.7rem;";
             hideBtn.addEventListener("click", () => {
               const hidden = new Set();
-              try { JSON.parse(localStorage.getItem("motix_dashboard_hidden_widgets") || "[]").forEach(k => hidden.add(k)); } catch (_) {}
+              try {
+                const current = JSON.parse(localStorage.getItem("motix_dashboard_hidden_widgets") || "[]");
+                if (Array.isArray(current)) current.forEach(k => hidden.add(k));
+              } catch (_) {}
               hidden.add(key);
               localStorage.setItem("motix_dashboard_hidden_widgets", JSON.stringify([...hidden]));
               el.style.display = "none";
+              if (typeof renderAll === "function") renderAll();
             });
             el.appendChild(hideBtn);
           }
