@@ -3125,6 +3125,38 @@
             <h4 style="margin-bottom:.5rem;">Yearly Month-by-Month Earnings</h4>
             <div id="mx-year-breakdown" class="table-wrap"></div>
           </div>
+          <div style="margin-top:1.25rem;border-top:1px solid var(--border-subtle);padding-top:1rem;">
+            <h4>📊 Daily Fund in Hand</h4>
+            <p class="form-help">प्रत्येक दिवसापर्यंतची जमा कमाई + Extra Income − त्या दिवसापर्यंतचे सर्व खर्च.</p>
+            <div id="mx-daily-fund-heatmap" class="table-wrap" style="margin-top:.6rem;"></div>
+          </div>
+          <div style="margin-top:1.25rem;border-top:1px solid var(--border-subtle);padding-top:1rem;">
+            <h4>🎯 Monthly Expense Limit</h4>
+            <div style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:end;margin:.6rem 0;">
+              <div class="form-group" style="margin:0;min-width:170px;"><label for="mx-expense-limit-input">खर्च मर्यादा (₹)</label><input class="text-input" type="number" min="0" step="100" id="mx-expense-limit-input" placeholder="उदा. 10000" style="width:100%;"></div>
+              <button type="button" class="btn btn-primary btn-sm" id="mx-expense-limit-save">Save Limit</button>
+            </div>
+            <div id="mx-expense-limit-status" class="form-help">या महिन्याची खर्च मर्यादा सेट करा.</div>
+            <div style="height:9px;background:var(--bg-input);border-radius:8px;overflow:hidden;margin-top:.55rem;"><div id="mx-expense-limit-bar" style="height:100%;width:0;background:var(--green-pos);"></div></div>
+          </div>
+          <div style="margin-top:1.25rem;border-top:1px solid var(--border-subtle);padding-top:1rem;">
+            <h4>🔮 Month-End Fund Prediction</h4>
+            <div class="kpi-grid" style="margin:.6rem 0;"><div class="kpi-card"><div class="kpi-title">Expected Month-End Fund</div><div class="kpi-value tabular-nums" id="mx-fund-prediction">—</div><div class="kpi-subtext" id="mx-fund-prediction-note">Current run-rate estimate</div></div></div>
+          </div>
+          <div style="margin-top:1.25rem;border-top:1px solid var(--border-subtle);padding-top:1rem;">
+            <h4>🔔 Bill Due Reminder</h4>
+            <div style="display:flex;flex-wrap:wrap;gap:.55rem;align-items:end;margin:.6rem 0;">
+              <div class="form-group" style="margin:0;min-width:130px;flex:1;"><label for="mx-bill-name">Bill name</label><input class="text-input" id="mx-bill-name" placeholder="Light bill / Gas bill" style="width:100%;"></div>
+              <div class="form-group" style="margin:0;min-width:120px;"><label for="mx-bill-date">Due date</label><input class="text-input" id="mx-bill-date" type="date"></div>
+              <div class="form-group" style="margin:0;min-width:110px;"><label for="mx-bill-amount">Amount (₹)</label><input class="text-input" id="mx-bill-amount" type="number" min="0" step=".01" placeholder="Amount"></div>
+              <button type="button" class="btn btn-primary btn-sm" id="mx-bill-add">Add Reminder</button>
+            </div>
+            <div id="mx-bill-list" class="table-wrap"></div>
+          </div>
+          <div style="margin-top:1.25rem;border-top:1px solid var(--border-subtle);padding-top:1rem;">
+            <h4>📅 Yearly Fund Report</h4>
+            <div id="mx-year-fund-report" class="table-wrap" style="margin-top:.6rem;"></div>
+          </div>
         </section>
 
         <!-- ================= SETTINGS & BACKUP VIEW ================= -->
@@ -4652,6 +4684,7 @@
         renderEarningCalendar(calcData);
         renderExpenseTracker(calcData);
         renderPersonalExpenses();
+        renderMotiXUsefulFeatures(calcData);
       }
 
       // --- EXPENSE TRACKER ---
@@ -5585,9 +5618,84 @@
         table.appendChild(tbody);categoryHost.appendChild(table);
       }
 
+      function mxMonthData(year,month){
+        if(year===AppState.currentYear&&month===AppState.currentMonth)return AppState.monthData||{};
+        try{return JSON.parse(localStorage.getItem(getMonthStorageKey(year,month))||"{}")||{};}catch(e){return {};}
+      }
+      function mxMoneyTotal(items){return (Array.isArray(items)?items:[]).reduce((a,x)=>a+(Number(x.amount)||0),0);}
+      function mxBikeRentTotal(data,year,month,cutoff){
+        const days=new Date(year,month+1,0).getDate();let total=0;
+        for(let d=1;d<=Math.min(days,cutoff);d++){
+          const dt=year+"-"+String(month+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+          if(dt<"2027-12-25")continue;
+          total+=getElectricBikeRent(Number(data.days?.[d]?.zomato)||0);
+        }return total;
+      }
+      function renderMotiXUsefulFeatures(calcData){
+        const y=AppState.currentYear,m=AppState.currentMonth,data=AppState.monthData||{},now=new Date();
+        const current=y===now.getFullYear()&&m===now.getMonth(),elapsed=current?now.getDate():calcData.totalDays;
+        const work=mxMoneyTotal(data.expenses),home=mxMoneyTotal(data.personalExpenses),extra=mxMoneyTotal(data.extraIncome);
+        const rent=mxBikeRentTotal(data,y,m,elapsed);
+        const dailyGrid=document.getElementById("mx-daily-fund-heatmap");
+        if(dailyGrid){
+          const rows=calcData.rows||[];let run=0;const cells=[];
+          rows.forEach(r=>{
+            if(r.dayNum>elapsed)return;
+            run+=(Number(r.total)||0);
+            const day=String(r.dayNum).padStart(2,"0");
+            const dated=(arr)=>mxMoneyTotal((Array.isArray(arr)?arr:[]).filter(x=>String(x.date||"").slice(-2)===day));
+            run+=dated(data.extraIncome)-dated(data.expenses)-dated(data.personalExpenses);
+            if(r.dateStr>="2027-12-25")run-=getElectricBikeRent(r.total);
+            cells.push({day,value:run});
+          });
+          dailyGrid.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:.4rem;">'+cells.map(c=>'<div style="padding:.55rem;border:1px solid var(--border-subtle);border-radius:8px;background:'+(c.value<0?'rgba(244,63,94,.12)':'rgba(16,185,129,.10)')+'"><small style="color:var(--text-muted)">Day '+c.day+'</small><strong class="tabular-nums" style="display:block;font-size:.8rem;color:'+(c.value<0?'var(--red-neg)':'var(--green-pos)')+'">'+formatCurrency(c.value)+'</strong></div>').join('')+'</div>';
+          if(!cells.length)dailyGrid.textContent="No daily records yet.";
+        }
+        const limitKey="motix_expense_limit_"+y+"_"+m,limit=Number(localStorage.getItem(limitKey)||0),spent=work+home+rent;
+        const limitInput=document.getElementById("mx-expense-limit-input"),status=document.getElementById("mx-expense-limit-status"),bar=document.getElementById("mx-expense-limit-bar");
+        if(limitInput&&document.activeElement!==limitInput)limitInput.value=limit||"";
+        if(status)status.textContent=limit>0?formatCurrency(spent)+" spent of "+formatCurrency(limit)+" · "+Math.round(spent/limit*100)+"% used": "या महिन्याची खर्च मर्यादा अजून सेट केलेली नाही.";
+        if(bar){const pct=limit>0?Math.min(100,spent/limit*100):0;bar.style.width=pct+"%";bar.style.background=spent>limit?"var(--red-neg)":spent>limit*.8?"var(--amber-warn)":"var(--green-pos)";}
+        const prediction=document.getElementById("mx-fund-prediction"),predictionNote=document.getElementById("mx-fund-prediction-note");
+        const currentFund=(Number(calcData.grandTotalActual)||0)+extra-work-home-rent;
+        const projected=current&&elapsed>0?currentFund/elapsed*calcData.totalDays:currentFund;
+        if(prediction)prediction.textContent=formatCurrency(projected);
+        if(predictionNote)predictionNote.textContent=current?"Based on "+elapsed+" elapsed days; assumes current average continues.":"Selected month actual fund.";
+        const bills=(()=>{try{return JSON.parse(localStorage.getItem("motix_bill_reminders")||"[]");}catch(e){return [];}})();
+        const billHost=document.getElementById("mx-bill-list");
+        if(billHost){
+          bills.sort((a,b)=>a.date.localeCompare(b.date));
+          billHost.innerHTML=bills.length?'<table class="data-table" style="width:100%;min-width:420px"><thead><tr><th>Bill</th><th>Due</th><th style="text-align:right">Amount</th><th></th></tr></thead><tbody>'+bills.map(b=>'<tr><td>'+escapeHtml(b.name)+'</td><td>'+b.date+'</td><td class="td-num">'+formatCurrency(b.amount)+'</td><td><button class="btn btn-danger btn-sm" onclick="deleteMotiXBill(\''+b.id+'\')">Delete</button></td></tr>').join('')+'</tbody></table>':'<p class="form-help">No bill reminders added.</p>';
+          bills.forEach(b=>{const diff=Math.ceil((new Date(b.date+"T00:00:00")-new Date(new Date().toDateString()))/86400000);const key="motix_bill_notice_"+b.id;if(diff>=0&&diff<=3&&!localStorage.getItem(key)){showToast("Bill due "+(diff===0?"today": "in "+diff+" day(s)")+": "+b.name);localStorage.setItem(key,"1");}});
+        }
+        const yearHost=document.getElementById("mx-year-fund-report");
+        if(yearHost){
+          let rows="",sum=0;
+          for(let mm=0;mm<12;mm++){
+            const md=mxMonthData(y,mm),earn=Object.values(md.days||{}).reduce((a,d)=>a+(Number(d.zomato)||0),0);
+            if(!earn&&!mxMoneyTotal(md.expenses)&&!mxMoneyTotal(md.personalExpenses)&&!mxMoneyTotal(md.extraIncome))continue;
+            const cutoff=(y<now.getFullYear()||y===now.getFullYear()&&mm<now.getMonth())?new Date(y,mm+1,0).getDate():y===now.getFullYear()&&mm===now.getMonth()?now.getDate():0;
+            const fund=earn+mxMoneyTotal(md.extraIncome)-mxMoneyTotal(md.expenses)-mxMoneyTotal(md.personalExpenses)-mxBikeRentTotal(md,y,mm,cutoff);
+            sum+=fund;rows+='<tr><td>'+MONTH_NAMES[mm]+'</td><td class="td-num">'+formatCurrency(earn)+'</td><td class="td-num">'+formatCurrency(fund)+'</td></tr>';
+          }
+          yearHost.innerHTML=rows?'<table class="data-table" style="width:100%;min-width:360px"><thead><tr><th>Month</th><th style="text-align:right">Zomato Earnings</th><th style="text-align:right">Fund in Hand</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><th>Year total</th><th></th><th class="td-num">'+formatCurrency(sum)+'</th></tr></tfoot></table>':'<p class="form-help">No yearly data found.</p>';
+        }
+      }
+      function deleteMotiXBill(id){
+        let bills=[];try{bills=JSON.parse(localStorage.getItem("motix_bill_reminders")||"[]");}catch(e){}
+        localStorage.setItem("motix_bill_reminders",JSON.stringify(bills.filter(b=>b.id!==id)));
+        renderMotiXUsefulFeatures(calculateMonthRows());
+      }
+      function initMotiXUsefulFeatureEvents(){
+        const limitBtn=document.getElementById("mx-expense-limit-save");
+        if(limitBtn)limitBtn.addEventListener("click",()=>{const v=Number(document.getElementById("mx-expense-limit-input").value);if(!Number.isFinite(v)||v<=0){showToast("Valid expense limit enter करा.","error");return;}localStorage.setItem("motix_expense_limit_"+AppState.currentYear+"_"+AppState.currentMonth,String(v));renderMotiXUsefulFeatures(calculateMonthRows());showToast("Monthly expense limit saved.");});
+        const billBtn=document.getElementById("mx-bill-add");
+        if(billBtn)billBtn.addEventListener("click",()=>{const name=document.getElementById("mx-bill-name").value.trim(),date=document.getElementById("mx-bill-date").value,amount=Number(document.getElementById("mx-bill-amount").value);if(!name||!date||!Number.isFinite(amount)||amount<0){showToast("Bill name, due date आणि amount तपासा.","error");return;}let bills=[];try{bills=JSON.parse(localStorage.getItem("motix_bill_reminders")||"[]");}catch(e){}bills.push({id:Date.now().toString(36),name,date,amount});localStorage.setItem("motix_bill_reminders",JSON.stringify(bills));document.getElementById("mx-bill-name").value="";document.getElementById("mx-bill-date").value="";document.getElementById("mx-bill-amount").value="";renderMotiXUsefulFeatures(calculateMonthRows());showToast("Bill reminder added.");});
+      }
       function renderReports() {
         renderAllExpensesMonthlyReport();
         const calcData = calculateMonthRows();
+        renderMotiXUsefulFeatures(calcData);
         renderMotixAdvancedReports(calcData);
         renderMotixTools();
         const { totalDays, monthlyTarget, dailyTarget, rows, grandTotalActual } = calcData;
@@ -6039,6 +6147,7 @@
       // Launch application on DOM ready & trigger initial cloud sync
       document.addEventListener("DOMContentLoaded", () => {
         initApp();
+        initMotiXUsefulFeatureEvents();
         syncWithServer(false);
       });
     </script>
