@@ -4637,14 +4637,14 @@
         // Bike rent accrues daily from 25-12-2027, including Off days,
         // but never charges future dates in the selected month.
         const bikeRentStart = "2027-12-25";
-        const today = new Date();
+        const rentToday = new Date();
         const selectedMonthStart = new Date(AppState.currentYear, AppState.currentMonth, 1);
-        const currentMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+        const currentMonthStart = new Date(rentToday.getFullYear(), rentToday.getMonth(), 1);
         const daysInSelectedMonth = new Date(AppState.currentYear, AppState.currentMonth + 1, 0).getDate();
         const rentCutoffDay = selectedMonthStart > currentMonthStart
           ? 0
           : selectedMonthStart.getTime() === currentMonthStart.getTime()
-            ? today.getDate()
+            ? rentToday.getDate()
             : daysInSelectedMonth;
         const bikeRentExpenses = (calcData.rows || [])
           .filter(row => row.dayNum <= rentCutoffDay)
