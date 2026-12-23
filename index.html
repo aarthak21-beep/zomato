@@ -2783,6 +2783,34 @@
             <div class="calendar-legend"><span><i class="calendar-dot" style="background:#a95b70"></i>Below target</span><span><i class="calendar-dot" style="background:#d6b56d"></i>Near target</span><span><i class="calendar-dot" style="background:#5bb191"></i>Target met</span><span><i class="calendar-dot" style="background:#6e9bbd"></i>No earning</span></div>
           </div>
 
+          <!-- EXPENSE TRACKER & NET PROFIT -->
+          <section class="table-card" id="expense-tracker-card" style="margin:1.25rem 0;">
+            <div class="table-top-actions">
+              <div>
+                <div class="table-heading">Expense Tracker &amp; Net Profit</div>
+                <div class="table-meta-text">Log work-related expenses for the selected month. Net profit = earnings − expenses.</div>
+              </div>
+            </div>
+            <div class="kpi-grid" style="margin:0 0 1rem;">
+              <div class="kpi-card"><div class="kpi-title">Gross Earnings</div><div class="kpi-value tabular-nums" id="expense-gross-income">₹0</div></div>
+              <div class="kpi-card"><div class="kpi-title">Total Expenses</div><div class="kpi-value tabular-nums" id="expense-total-cost">₹0</div></div>
+              <div class="kpi-card"><div class="kpi-title">Net Profit</div><div class="kpi-value tabular-nums" id="expense-net-profit">₹0</div><div class="kpi-subtext">After logged expenses</div></div>
+            </div>
+            <form id="expense-entry-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.65rem;align-items:end;padding:1rem;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;">
+              <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Date<input id="expense-date" class="text-input" type="date" required /></label>
+              <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Category<select id="expense-category" class="select-input"><option>Fuel</option><option>Food &amp; Water</option><option>Bike Maintenance</option><option>Mobile Recharge</option><option>Parking / Toll</option><option>Other</option></select></label>
+              <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Amount (₹)<input id="expense-amount" class="text-input" type="number" min="0.01" step="0.01" placeholder="e.g. 150" required /></label>
+              <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Note (optional)<input id="expense-note" class="text-input" type="text" maxlength="80" placeholder="e.g. petrol" /></label>
+              <button class="btn btn-primary" type="submit">＋ Add Expense</button>
+            </form>
+            <div style="overflow-x:auto;margin-top:1rem;">
+              <table class="earning-table" style="min-width:560px;width:100%;">
+                <thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="th-num">Amount</th><th>Action</th></tr></thead>
+                <tbody id="expense-list"><tr><td colspan="5" style="text-align:center;color:var(--text-muted);">No expenses added for this month.</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+
           <!-- Exact Master Table Format (12 Columns) -->
           <div class="table-card">
             <div class="table-top-actions">
@@ -3519,9 +3547,12 @@
           if (!AppState.monthData.days) {
             AppState.monthData.days = {};
           }
+          if (!Array.isArray(AppState.monthData.expenses)) {
+            AppState.monthData.expenses = [];
+          }
         } catch (e) {
           console.error("Error loading month data", e);
-          AppState.monthData = { monthlyTarget: AppState.settings.defaultMonthlyTarget, days: {} };
+          AppState.monthData = { monthlyTarget: AppState.settings.defaultMonthlyTarget, days: {}, expenses: [] };
         }
       }
 
@@ -3662,6 +3693,16 @@
           showToast("Logged out");
           showLoginScreen();
         });
+
+        // Expense tracker
+        document.getElementById("expense-entry-form").addEventListener("submit", addExpense);
+        document.getElementById("expense-list").addEventListener("click", (e) => {
+          const button = e.target.closest("button[data-expense-id]");
+          if (button) deleteExpense(button.dataset.expenseId);
+        });
+        const expenseDate = document.getElementById("expense-date");
+        const todayForExpense = new Date();
+        expenseDate.value = todayForExpense.getFullYear() + "-" + String(todayForExpense.getMonth() + 1).padStart(2, "0") + "-" + String(todayForExpense.getDate()).padStart(2, "0");
 
         // Navigation Bar Tabs
         document.getElementById("nav-tracker-btn").addEventListener("click", (e) => {
@@ -4151,6 +4192,92 @@
         // 4. Render Charts
         renderCharts(calcData);
         renderEarningCalendar(calcData);
+        renderExpenseTracker(calcData);
+      }
+
+      // --- EXPENSE TRACKER ---
+      function renderExpenseTracker(calcData) {
+        const expenses = Array.isArray(AppState.monthData.expenses) ? AppState.monthData.expenses : [];
+        const totalExpenses = expenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+        const netProfit = calcData.grandTotalActual - totalExpenses;
+        document.getElementById("expense-gross-income").textContent = formatCurrency(calcData.grandTotalActual);
+        document.getElementById("expense-total-cost").textContent = formatCurrency(totalExpenses);
+        const netEl = document.getElementById("expense-net-profit");
+        netEl.textContent = formatCurrency(netProfit);
+        netEl.style.color = netProfit < 0 ? "var(--red-neg)" : "var(--green-pos)";
+
+        const list = document.getElementById("expense-list");
+        list.innerHTML = "";
+        if (!expenses.length) {
+          const row = document.createElement("tr");
+          const cell = document.createElement("td");
+          cell.colSpan = 5;
+          cell.textContent = "No expenses added for this month.";
+          cell.style.textAlign = "center";
+          cell.style.color = "var(--text-muted)";
+          row.appendChild(cell);
+          list.appendChild(row);
+          return;
+        }
+        expenses.slice().sort((a,b) => String(b.date).localeCompare(String(a.date))).forEach((item) => {
+          const row = document.createElement("tr");
+          [item.date || "", item.category || "Other", item.note || "—"].forEach((value) => {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.appendChild(cell);
+          });
+          const amountCell = document.createElement("td");
+          amountCell.className = "td-num tabular-nums";
+          amountCell.textContent = formatCurrency(Number(item.amount) || 0);
+          row.appendChild(amountCell);
+          const actionCell = document.createElement("td");
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "btn btn-danger btn-sm";
+          remove.textContent = "Delete";
+          remove.dataset.expenseId = String(item.id);
+          remove.setAttribute("aria-label", "Delete expense");
+          actionCell.appendChild(remove);
+          row.appendChild(actionCell);
+          list.appendChild(row);
+        });
+      }
+
+      function addExpense(event) {
+        event.preventDefault();
+        const date = document.getElementById("expense-date").value;
+        const category = document.getElementById("expense-category").value;
+        const amount = Number(document.getElementById("expense-amount").value);
+        const note = document.getElementById("expense-note").value.trim();
+        if (!date || !Number.isFinite(amount) || amount <= 0) {
+          showToast("Enter a valid expense date and amount.", "error");
+          return;
+        }
+        const [year, month] = date.split("-").map(Number);
+        if (year !== AppState.currentYear || month - 1 !== AppState.currentMonth) {
+          showToast("Choose a date in the currently selected month.", "error");
+          return;
+        }
+        if (!Array.isArray(AppState.monthData.expenses)) AppState.monthData.expenses = [];
+        AppState.monthData.expenses.push({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+          date, category, amount: Math.round(amount * 100) / 100, note
+        });
+        saveMonthData(AppState.currentYear, AppState.currentMonth);
+        document.getElementById("expense-amount").value = "";
+        document.getElementById("expense-note").value = "";
+        renderAll();
+        showToast("Expense added. Net profit updated.");
+      }
+
+      function deleteExpense(expenseId) {
+        const expenses = Array.isArray(AppState.monthData.expenses) ? AppState.monthData.expenses : [];
+        const next = expenses.filter(item => String(item.id) !== String(expenseId));
+        if (next.length === expenses.length) return;
+        AppState.monthData.expenses = next;
+        saveMonthData(AppState.currentYear, AppState.currentMonth);
+        renderAll();
+        showToast("Expense deleted.");
       }
 
       function renderEarningCalendar(calcData) {
