@@ -4575,19 +4575,47 @@
         document.getElementById("insight-streak-note").textContent = streak > 0 ? "Current consecutive earning days" : "Log earnings daily to start a streak.";
       }
 
-      // --- DASHBOARD VISIBILITY CONTROLS REMOVED ---
+      // --- DASHBOARD WIDGET VISIBILITY (per-device preference; never deletes data) ---
       function initDashboardWidgetControls() {
         const view = document.getElementById("view-tracker");
         if (!view) return;
-        const panel = document.getElementById("dashboard-widget-manager");
-        if (panel) panel.remove();
-        view.querySelectorAll(".dashboard-hide-btn").forEach(btn => btn.remove());
-        view.querySelectorAll("[data-dashboard-widget]").forEach(el => {
-          el.style.display = "";
-          delete el.dataset.dashboardWidget;
-          delete el.dataset.dashboardLabel;
+        // Remove the old Customize Dashboard list if it exists, but keep each card's Hide control.
+        const oldPanel = document.getElementById("dashboard-widget-manager");
+        if (oldPanel) oldPanel.remove();
+        const widgets = [
+          ...view.querySelectorAll(":scope > .kpi-grid > .kpi-card"),
+          ...view.querySelectorAll("#motix-insights > article"),
+          ...view.querySelectorAll(".charts-row > .chart-card"),
+          ...view.querySelectorAll(".earning-calendar-card"),
+          ...view.querySelectorAll("#expense-tracker-card")
+        ];
+        const saved = (() => {
+          try { return JSON.parse(localStorage.getItem("motix_dashboard_hidden_widgets") || "[]"); }
+          catch (_) { return []; }
+        })();
+        widgets.forEach((el, i) => {
+          const key = "widget-" + i;
+          el.dataset.dashboardWidget = key;
+          el.style.position = el.style.position || "relative";
+          let hideBtn = el.querySelector(":scope > .dashboard-hide-btn");
+          if (!hideBtn) {
+            hideBtn = document.createElement("button");
+            hideBtn.type = "button";
+            hideBtn.className = "btn btn-secondary btn-sm dashboard-hide-btn";
+            hideBtn.textContent = "Hide";
+            hideBtn.title = "Hide this box from Dashboard (data is kept)";
+            hideBtn.style.cssText = "position:absolute;top:.45rem;right:.45rem;z-index:2;padding:.2rem .5rem;font-size:.7rem;";
+            hideBtn.addEventListener("click", () => {
+              const hidden = new Set();
+              try { JSON.parse(localStorage.getItem("motix_dashboard_hidden_widgets") || "[]").forEach(k => hidden.add(k)); } catch (_) {}
+              hidden.add(key);
+              localStorage.setItem("motix_dashboard_hidden_widgets", JSON.stringify([...hidden]));
+              el.style.display = "none";
+            });
+            el.appendChild(hideBtn);
+          }
+          el.style.display = saved.includes(key) ? "none" : "";
         });
-        try { localStorage.removeItem("motix_dashboard_hidden_widgets"); } catch (_) {}
       }
 
       // --- RENDER ALL COMPONENTS ---
