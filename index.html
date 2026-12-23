@@ -4580,7 +4580,7 @@
         const view = document.getElementById("view-tracker");
         if (!view || document.getElementById("dashboard-widget-manager")) return;
         const widgets = [
-          ...view.querySelectorAll(".kpi-grid:first-of-type > .kpi-card"),
+          ...view.querySelectorAll(":scope > .kpi-grid > .kpi-card"),
           ...view.querySelectorAll("#motix-insights > article"),
           ...view.querySelectorAll(".charts-row > .chart-card"),
           ...view.querySelectorAll(".earning-calendar-card"),
