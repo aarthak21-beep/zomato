@@ -2909,8 +2909,8 @@
             </form>
             <div style="overflow-x:auto;margin-top:1rem;">
               <table class="earning-table" style="min-width:560px;width:100%;">
-                <thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="th-num">Amount</th><th>Action</th></tr></thead>
-                <tbody id="expense-list"><tr><td colspan="5" style="text-align:center;color:var(--text-muted);">No expenses added for this month.</td></tr></tbody>
+                <thead><tr><th>Date</th><th>Type / Category</th><th>Details</th><th class="th-num">Amount</th><th class="th-num">Pending</th><th>Action</th></tr></thead>
+                <tbody id="expense-list"><tr><td colspan="6" style="text-align:center;color:var(--text-muted);">No expenses added for this month.</td></tr></tbody>
               </table>
             </div>
             <section style="margin-top:1.25rem;padding:1rem;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;" id="personal-expense-panel">
@@ -2931,12 +2931,6 @@
                 <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Note<input id="personal-exp-note" class="text-input" type="text" maxlength="100" placeholder="Optional details" /></label>
                 <button class="btn btn-primary" type="submit">＋ Save Personal Entry</button>
               </form>
-              <div style="overflow-x:auto;margin-top:1rem;">
-                <table class="earning-table" style="min-width:760px;width:100%;">
-                  <thead><tr><th>Date</th><th>Type / Category</th><th>Person / Note</th><th class="th-num">Amount</th><th class="th-num">Pending</th><th>Action</th></tr></thead>
-                  <tbody id="personal-expense-list"><tr><td colspan="6" style="text-align:center;color:var(--text-muted);">No personal entries this month.</td></tr></tbody>
-                </table>
-              </div>
             </section>
           </section>
 
@@ -4738,44 +4732,55 @@
 
         const list = document.getElementById("expense-list");
         list.innerHTML = "";
-        if (!expenses.length) {
+        const personalEntries = (Array.isArray(AppState.monthData.personalExpenses) ? AppState.monthData.personalExpenses : []).map(item => ({
+          ...item,
+          category: (item.type === "lent" ? "Money Given" : "Household") + " · " + (item.category || "Other"),
+          note: [item.person || "", item.note || ""].filter(Boolean).join(" · "),
+          pending: item.type === "lent" ? Math.max(0, (Number(item.amount) || 0) - Math.min(Number(item.amount) || 0, Number(item.returned) || 0)) : 0,
+          isPersonal: true
+        }));
+        const allEntries = expenses.concat(personalEntries).sort((a,b) => String(b.date).localeCompare(String(a.date)));
+        if (!allEntries.length) {
           const row = document.createElement("tr");
           const cell = document.createElement("td");
-          cell.colSpan = 5;
+          cell.colSpan = 6;
           cell.textContent = "No expenses added for this month.";
           cell.style.textAlign = "center";
           cell.style.color = "var(--text-muted)";
           row.appendChild(cell);
           list.appendChild(row);
-          return;
-        }
-        expenses.slice().sort((a,b) => String(b.date).localeCompare(String(a.date))).forEach((item) => {
-          const row = document.createElement("tr");
-          [item.date || "", item.category || "Other", item.note || "—"].forEach((value) => {
-            const cell = document.createElement("td");
-            cell.textContent = value;
-            row.appendChild(cell);
+        } else {
+          allEntries.forEach((item) => {
+            const row = document.createElement("tr");
+            const typeCell = document.createElement("td");
+            typeCell.textContent = item.isAutomatic ? "Bike Rent · Auto" : item.isPersonal ? item.category : "Work · " + (item.category || "Other");
+            const detailsCell = document.createElement("td");
+            detailsCell.textContent = item.note || "—";
+            const dateCell = document.createElement("td");
+            dateCell.textContent = item.date || "";
+            const amountCell = document.createElement("td");
+            amountCell.className = "td-num tabular-nums";
+            amountCell.textContent = formatCurrency(Number(item.amount) || 0);
+            const pendingCell = document.createElement("td");
+            pendingCell.className = "td-num tabular-nums";
+            pendingCell.textContent = item.isPersonal && item.type === "lent" ? formatCurrency(Number(item.pending) || 0) : "—";
+            const actionCell = document.createElement("td");
+            if (item.isAutomatic) {
+              actionCell.textContent = "Auto";
+              actionCell.style.color = "var(--text-muted)";
+            } else {
+              const remove = document.createElement("button");
+              remove.type = "button";
+              remove.className = "btn btn-danger btn-sm";
+              remove.textContent = "Delete";
+              if (item.isPersonal) remove.dataset.personalExpenseId = String(item.id);
+              else remove.dataset.expenseId = String(item.id);
+              actionCell.appendChild(remove);
+            }
+            row.append(dateCell, typeCell, detailsCell, amountCell, pendingCell, actionCell);
+            list.appendChild(row);
           });
-          const amountCell = document.createElement("td");
-          amountCell.className = "td-num tabular-nums";
-          amountCell.textContent = formatCurrency(Number(item.amount) || 0);
-          row.appendChild(amountCell);
-          const actionCell = document.createElement("td");
-          if (item.isAutomatic) {
-            actionCell.textContent = "Auto";
-            actionCell.style.color = "var(--text-muted)";
-          } else {
-            const remove = document.createElement("button");
-            remove.type = "button";
-            remove.className = "btn btn-danger btn-sm";
-            remove.textContent = "Delete";
-            remove.dataset.expenseId = String(item.id);
-            remove.setAttribute("aria-label", "Delete expense");
-            actionCell.appendChild(remove);
-          }
-          row.appendChild(actionCell);
-          list.appendChild(row);
-        });
+        }
       }
 
       function addSavingsEntry(event) {
@@ -4838,23 +4843,17 @@
       }
 
       function renderPersonalExpenses() {
-        const entries=Array.isArray(AppState.monthData.personalExpenses)?AppState.monthData.personalExpenses:[];
-        const list=document.getElementById("personal-expense-list");
-        if(!list)return;
-        let expenseTotal=0,moneyGiven=0,pendingTotal=0;
-        list.innerHTML="";
-        entries.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).forEach(item=>{
-          const amount=Number(item.amount)||0,returned=Math.min(amount,Math.max(0,Number(item.returned)||0));
-          const pending=item.type==="lent"?Math.max(0,amount-returned):0;
-          if(item.type==="lent"){moneyGiven+=amount;pendingTotal+=pending;}else expenseTotal+=amount;
-          const row=document.createElement("tr");
-          [item.date||"",item.type==="lent"?"Money Given · "+(item.category||""):"Expense · "+(item.category||""),(item.person||"—")+(item.note?" · "+item.note:""),formatCurrency(amount),item.type==="lent"?formatCurrency(pending):"—"].forEach((value,index)=>{const cell=document.createElement("td");cell.textContent=value;if(index===3||index===4)cell.className="th-num tabular-nums";row.appendChild(cell);});
-          const action=document.createElement("td"),button=document.createElement("button");button.type="button";button.className="btn btn-danger btn-sm";button.textContent="Delete";button.dataset.personalExpenseId=String(item.id);action.appendChild(button);row.appendChild(action);list.appendChild(row);
+        const entries = Array.isArray(AppState.monthData.personalExpenses) ? AppState.monthData.personalExpenses : [];
+        let expenseTotal = 0, moneyGiven = 0, pendingTotal = 0;
+        entries.forEach(item => {
+          const amount = Number(item.amount) || 0;
+          const returned = Math.min(amount, Math.max(0, Number(item.returned) || 0));
+          if (item.type === "lent") { moneyGiven += amount; pendingTotal += Math.max(0, amount - returned); }
+          else expenseTotal += amount;
         });
-        if(!entries.length){const row=document.createElement("tr"),cell=document.createElement("td");cell.colSpan=6;cell.textContent="No personal entries this month.";cell.style.textAlign="center";cell.style.color="var(--text-muted)";row.appendChild(cell);list.appendChild(row);}
-        document.getElementById("personal-expense-total").textContent=formatCurrency(expenseTotal);
-        document.getElementById("personal-money-given").textContent=formatCurrency(moneyGiven);
-        document.getElementById("personal-money-pending").textContent=formatCurrency(pendingTotal);
+        document.getElementById("personal-expense-total").textContent = formatCurrency(expenseTotal);
+        document.getElementById("personal-money-given").textContent = formatCurrency(moneyGiven);
+        document.getElementById("personal-money-pending").textContent = formatCurrency(pendingTotal);
       }
 
       function addPersonalExpense(event) {
