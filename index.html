@@ -3084,7 +3084,7 @@
           <h4>🚀 MotiX Smart Tools</h4>
           <div class="kpi-grid" style="margin:.8rem 0;">
             <div class="kpi-card"><div class="kpi-title">Smart Earning Alert</div><div class="kpi-value" id="mx-smart-alert">—</div><div class="kpi-subtext" id="mx-smart-alert-note">Daily target status</div></div>
-            <div class="kpi-card"><div class="kpi-title">Daily Net Profit</div><div class="kpi-value tabular-nums" id="mx-daily-profit">—</div><div class="kpi-subtext" id="mx-daily-profit-note">Income after daily rent and allocated expenses</div></div>
+            <div class="kpi-card"><div class="kpi-title">Daily Zomato Earnings</div><div class="kpi-value tabular-nums" id="mx-daily-profit">—</div><div class="kpi-subtext" id="mx-daily-profit-note">Today Zomato earnings only</div></div>
             <div class="kpi-card"><div class="kpi-title">Yearly Performance</div><div class="kpi-value tabular-nums" id="mx-year-total">—</div><div class="kpi-subtext" id="mx-year-note">Year-to-date Zomato earnings</div></div>
             <div class="kpi-card"><div class="kpi-title">Cloud Backup Reminder</div><div class="kpi-value" id="mx-cloud-status">Checking…</div><div class="kpi-subtext" id="mx-cloud-note">Google Sheets sync status</div></div>
           </div>
@@ -3779,13 +3779,11 @@
         if(smart) smart.textContent=isCurrent?(dailyEarn>=dailyTarget&&dailyTarget>0?"Target reached":"Below daily target"):"Selected month";
         const smartNote=document.getElementById("mx-smart-alert-note");
         if(smartNote) smartNote.textContent=isCurrent?"Today "+formatCurrency(dailyEarn)+" / "+formatCurrency(dailyTarget):"Select current month for live alert";
-        const manual=(AppState.monthData.expenses||[]).filter(e=>String(e.date||"").slice(0,7)===y+"-"+String(m+1).padStart(2,"0"));
-        const dailyManual=manual.filter(e=>Number(String(e.date).slice(8,10))===day).reduce((n,e)=>n+(Number(e.amount)||0),0);
         const dp=document.getElementById("mx-daily-profit");
-        if(dp) dp.textContent=formatCurrency(dailyEarn-dailyManual);
+        if(dp) dp.textContent=formatCurrency(dailyEarn);
         const dpn=document.getElementById("mx-daily-profit-note");
-        if(dpn) dpn.textContent=formatCurrency(dailyEarn)+" income − "+formatCurrency(dailyManual)+" logged expenses · day "+day+" (bike rent excluded from dashboard)";
-        let yearTotal=0,yearExpenses=0,monthsFound=0;
+        if(dpn) dpn.textContent="Zomato earning only · day "+day;
+        let yearTotal=0,monthsFound=0;
         const monthTotals=[];
         for(let mm=0;mm<12;mm++){
           let md={days:{},expenses:[]};
@@ -3793,16 +3791,15 @@
           if(y===AppState.currentYear&&mm===AppState.currentMonth)md=AppState.monthData;
           let monthTotal=0;
           if(Object.keys(md.days||{}).length||Number(md.monthlyTarget)>0)monthsFound++;
-          Object.values(md.days||{}).forEach(d=>{const value=Number(d?.zomato)||0;monthTotal+=value;yearExpenses+=getElectricBikeRent(value);});
+          Object.values(md.days||{}).forEach(d=>{monthTotal+=Number(d?.zomato)||0;});
           yearTotal+=monthTotal;
-          (md.expenses||[]).forEach(e=>yearExpenses+=Number(e.amount)||0);
           monthTotals.push({name:MONTH_NAMES[mm],total:monthTotal});
         }
         const breakdown=document.getElementById("mx-year-breakdown");
         if(breakdown)breakdown.innerHTML='<table style="width:100%;border-collapse:collapse"><tbody>'+monthTotals.map(item=>'<tr><td style="padding:.35rem;border-bottom:1px solid var(--border-subtle)">'+item.name+'</td><td style="padding:.35rem;text-align:right;border-bottom:1px solid var(--border-subtle);font-family:var(--font-mono)">'+formatCurrency(item.total)+'</td></tr>').join("")+'<tr><th style="padding:.45rem;text-align:left">Year Total</th><th style="padding:.45rem;text-align:right;font-family:var(--font-mono)">'+formatCurrency(yearTotal)+'</th></tr></tbody></table>';
         const yt=document.getElementById("mx-year-total"),yn=document.getElementById("mx-year-note");
         if(yt)yt.textContent=formatCurrency(yearTotal);
-        if(yn)yn.textContent=y+" · "+monthsFound+" months with records · estimated recorded expenses "+formatCurrency(yearExpenses);
+        if(yn)yn.textContent=y+" · "+monthsFound+" months with Zomato earning records";
         const cloud=document.getElementById("mx-cloud-status"),cloudNote=document.getElementById("mx-cloud-note");
         const cfg=getGoogleSyncConfig(),last=Number(localStorage.getItem("motix_last_cloud_sync")||0),age=last?Date.now()-last:Infinity;
         if(cloud)cloud.textContent=!cfg.url||!cfg.key?"Not configured":age<86400000?"Backed up":"Backup due";
