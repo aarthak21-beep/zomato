@@ -2548,7 +2548,84 @@
         .toolbar-strip, .table-card, .chart-card, .report-card { border-radius: 14px; }
       }
 
-</style>
+
+      /* MotiX responsive finish — premium desktop + thumb-friendly mobile */
+      :root { --motix-glow:rgba(227,189,114,.16); --motix-glass:rgba(15,34,53,.82); }
+      html { scroll-behavior:smooth; scroll-padding-top:88px; }
+      body { min-height:100vh; -webkit-font-smoothing:antialiased; }
+      .app-topbar { position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:1rem; padding:.8rem clamp(1rem,3vw,2rem); }
+      .brand-badge { letter-spacing:.04em; }
+      .nav-zone { display:flex; align-items:center; gap:.45rem; min-width:0; }
+      .nav-link { padding:.65rem .9rem; font-weight:700; white-space:nowrap; }
+      .action-zone { display:flex; align-items:center; gap:.55rem; }
+      .kpi-card,.chart-card,.report-card,.table-card,.toolbar-strip,.report-history-card,.earning-calendar-card,.progress-container {
+        backdrop-filter:blur(12px); transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;
+      }
+      .kpi-card:hover { transform:translateY(-3px); }
+      .btn { min-height:40px; font-weight:700; }
+      input,select,textarea { min-height:44px; }
+      .earning-table,.report-history-table { border-collapse:separate; border-spacing:0; }
+      .earning-table thead th,.report-history-table th { position:sticky; top:0; z-index:2; }
+      ::-webkit-scrollbar { width:9px; height:9px; }
+      ::-webkit-scrollbar-thumb { background:rgba(190,211,232,.24); border-radius:99px; }
+      ::-webkit-scrollbar-track { background:rgba(5,16,28,.35); }
+      @media (max-width:900px) {
+        .app-topbar { flex-wrap:wrap; gap:.65rem; }
+        .brand-zone { flex:1 0 auto; }
+        .nav-zone { order:3; flex:1 0 100%; overflow-x:auto; padding:.15rem 0 .25rem; scrollbar-width:none; }
+        .nav-zone::-webkit-scrollbar { display:none; }
+        .action-zone { margin-left:auto; }
+        .nav-link { flex:0 0 auto; }
+      }
+      @media (max-width:600px) {
+        html { scroll-padding-top:132px; }
+        body { font-size:14px; padding-bottom:env(safe-area-inset-bottom); }
+        .app-topbar { padding:.65rem .8rem .55rem; gap:.55rem; background:rgba(7,20,34,.97); border-bottom:1px solid rgba(227,189,114,.24); box-shadow:0 8px 24px rgba(0,0,0,.24); }
+        .brand-badge { font-size:1.05rem; padding:.48rem .7rem; }
+        .brand-title { font-size:1rem; }
+        .action-zone { gap:.35rem; }
+        .action-zone .btn { min-height:36px; padding:.42rem .58rem; font-size:.76rem; }
+        .status-pill-save { padding:.35rem .5rem; font-size:.7rem; }
+        .nav-zone { gap:.4rem; margin:0 -.1rem; }
+        .nav-link { padding:.58rem .78rem; border-radius:999px; font-size:.76rem; background:rgba(255,255,255,.035); border:1px solid rgba(190,211,232,.1); }
+        .nav-link.active { box-shadow:0 5px 16px rgba(105,37,59,.25); }
+        .kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
+        .kpi-card { min-width:0; padding:.85rem; border-radius:15px; }
+        .kpi-title { font-size:.72rem; gap:.35rem; }
+        .kpi-value { font-size:clamp(1.15rem,5vw,1.55rem); overflow-wrap:anywhere; }
+        .kpi-subtext { font-size:.68rem; }
+        .toolbar-strip { padding:.8rem; gap:.65rem; }
+        .chart-card,.report-card,.table-card,.report-history-card,.earning-calendar-card,.progress-container { border-radius:14px; }
+        .chart-card { padding:.8rem; }
+        .chart-title { font-size:.95rem; }
+        .btn { min-height:44px; }
+        input,select,textarea { font-size:16px !important; }
+        .earning-table { min-width:780px; }
+        .report-history-table { min-width:560px; }
+        .table-card,.report-history-card { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+        .earning-calendar-grid { gap:.25rem; }
+        .earning-calendar-day { min-width:0; }
+        .modal-content,.auth-card { width:min(94vw,520px); max-height:88dvh; overflow-y:auto; }
+        .moti-app-footer { padding:1.1rem .8rem; text-align:center; }
+      }
+      @media (max-width:380px) {
+        .kpi-grid { gap:.48rem; }
+        .kpi-card { padding:.68rem; }
+        .kpi-title { font-size:.66rem; }
+        .kpi-value { font-size:1.12rem; }
+        .action-zone #sync-now-btn { font-size:0; }
+        .action-zone #sync-now-btn::first-letter { font-size:.9rem; }
+      }
+      @media (hover:none) {
+        .kpi-card:hover,.report-card:hover,.chart-card:hover { transform:none; }
+        button,a { touch-action:manipulation; }
+      }
+      @media (prefers-reduced-motion:reduce) {
+        html { scroll-behavior:auto; }
+        *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; }
+      }
+
+    </style>
   
     <meta name="theme-color" content="#e23744" />
     <link rel="manifest" href="/manifest.webmanifest" />
