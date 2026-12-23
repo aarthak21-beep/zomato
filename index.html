@@ -5486,7 +5486,7 @@
         const keys=[];
         for(let i=0;i<localStorage.length;i++){
           const key=localStorage.key(i);
-          const match=key&&key.match(/^zomato_data_(\\d{4})_(\\d{1,2})$/);
+          const match=key&&key.match(/^zomato_data_(\d{4})_(\d{1,2})$/);
           if(match)keys.push({key,year:Number(match[1]),month:Number(match[2])});
         }
         keys.sort((a,b)=>b.year-a.year||b.month-a.month);
@@ -5540,6 +5540,7 @@
       }
 
       function renderReports() {
+        renderAllExpensesMonthlyReport();
         const calcData = calculateMonthRows();
         renderMotixAdvancedReports(calcData);
         renderMotixTools();
