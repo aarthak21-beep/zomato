@@ -4682,7 +4682,7 @@
         list.innerHTML = "";
         const personalEntries = (Array.isArray(AppState.monthData.personalExpenses) ? AppState.monthData.personalExpenses : []).map(item => ({
           ...item,
-          category: (item.type === "lent" ? "Money Given" : "Household") + " · " + (item.category || "Other"),
+          category: item.category === "Money Given" ? "Personal · Money Given" : (item.type === "lent" ? "Money Given" : "Household") + " · " + (item.category || "Other"),
           note: [item.person || "", item.note || ""].filter(Boolean).join(" · "),
           isPersonal: true
         }));
@@ -4776,9 +4776,8 @@
         const entries = Array.isArray(AppState.monthData.personalExpenses) ? AppState.monthData.personalExpenses : [];
         const expenseTotal = entries.reduce((sum,item)=>sum+(Number(item.amount)||0),0);
         const extraIncome = (Array.isArray(AppState.monthData.extraIncome)?AppState.monthData.extraIncome:[]).reduce((sum,item)=>sum+(Number(item.amount)||0),0);
-        const workExpenses = (Array.isArray(AppState.monthData.expenses)?AppState.monthData.expenses:[]).reduce((sum,item)=>sum+(Number(item.amount)||0),0);
-        const bikeRent = (document.getElementById("expense-total-cost")?.textContent||"").replace(/[^0-9.-]/g,"");
-        const finalBalance = Number(bikeRent) >= 0 ? (Number(document.getElementById("expense-gross-income")?.textContent.replace(/[^0-9.-]/g,""))||0) - workExpenses - Number(bikeRent) - expenseTotal + extraIncome : 0;
+        const totalWorkAndRent = (document.getElementById("expense-total-cost")?.textContent||"").replace(/[^0-9.-]/g,"");
+        const finalBalance = (Number(document.getElementById("expense-gross-income")?.textContent.replace(/[^0-9.-]/g,""))||0) - (Number(totalWorkAndRent)||0) - expenseTotal + extraIncome;
         document.getElementById("personal-expense-total").textContent = formatCurrency(expenseTotal);
         document.getElementById("extra-income-total").textContent = formatCurrency(extraIncome);
         const balanceEl=document.getElementById("final-balance-total");
