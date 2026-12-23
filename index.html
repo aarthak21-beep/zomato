@@ -3839,22 +3839,6 @@
         }, 350);
       }
 
-        const key = getMonthStorageKey(year, month);
-        try {
-          AppState.monthData._syncUpdatedAt = Date.now();
-          localStorage.setItem(key, JSON.stringify(AppState.monthData));
-          triggerSavedIndicator(false);
-        } catch (e) {
-          console.error("Error saving month data", e);
-        }
-
-        // Auto-sync the exact month saved (not whichever month is currently open).
-        clearTimeout(syncDebounceTimer);
-        syncDebounceTimer = setTimeout(() => {
-          pushMonthDataToServer(year, month);
-        }, 350);
-      }
-
       // Re-evaluate the cloud reminder whenever the periodic sync completes.
       window.addEventListener("focus",()=>{if(document.getElementById("mx-cloud-status"))renderMotixTools();});
 
