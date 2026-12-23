@@ -4634,11 +4634,24 @@
 
       function renderExpenseTracker(calcData) {
         const manualExpenses = Array.isArray(AppState.monthData.expenses) ? AppState.monthData.expenses : [];
-        // Bike rent is charged every calendar day, including Off days.
+        // Bike rent accrues daily from 25-12-2027, including Off days,
+        // but never charges future dates in the selected month.
+        const bikeRentStart = "2027-12-25";
+        const today = new Date();
+        const selectedMonthStart = new Date(AppState.currentYear, AppState.currentMonth, 1);
+        const currentMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+        const daysInSelectedMonth = new Date(AppState.currentYear, AppState.currentMonth + 1, 0).getDate();
+        const rentCutoffDay = selectedMonthStart > currentMonthStart
+          ? 0
+          : selectedMonthStart.getTime() === currentMonthStart.getTime()
+            ? today.getDate()
+            : daysInSelectedMonth;
         const bikeRentExpenses = (calcData.rows || [])
+          .filter(row => row.dayNum <= rentCutoffDay)
           .map(row => {
             const dateObj = new Date(AppState.currentYear, AppState.currentMonth, row.dayNum);
             const date = dateObj.getFullYear() + "-" + String(dateObj.getMonth() + 1).padStart(2, "0") + "-" + String(dateObj.getDate()).padStart(2, "0");
+            if (date < bikeRentStart) return null;
             return {
               id: "auto-bike-rent-" + date,
               date,
@@ -4647,7 +4660,7 @@
               amount: getElectricBikeRent(row.total),
               isAutomatic: true
             };
-          });
+          }).filter(Boolean);
         // Fixed electric bike rent remains included in totals and net profit,
         // but is not listed as a separate expense entry.
         const totalExpenses = manualExpenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
