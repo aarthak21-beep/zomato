@@ -3107,14 +3107,14 @@
               </div>
               <div id="screenshot-ocr-status" class="form-help" aria-live="polite">Ready. Use a screenshot from the Day tab only. Total earnings include incentives.</div>
               <div id="screenshot-import-preview" style="display:none;margin-top:1rem;padding:1rem;border:1px solid rgba(214,181,109,.28);border-radius:12px;background:rgba(5,12,20,.38);">
-                <div id="screenshot-daily-fields"><div class="form-group"><label for="screenshot-import-date">Date (check the year)</label><input type="date" id="screenshot-import-date" /></div><div class="form-group"><label for="screenshot-import-amount">Total earning (₹)</label><input type="number" id="screenshot-import-amount" min="0" step="0.01" /></div></div><div id="screenshot-weekly-fields" style="display:none;"><p class="form-help">The weekly total will not be imported. Enter the 7 daily amounts below. You can paste all 7 amounts at once (e.g. 916, 2321, 1727, 205, 0, 342, 37).</p><div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0"><input id="screenshot-weekly-paste" type="text" placeholder="7 amounts comma separated" style="flex:1;min-width:220px"><button type="button" id="screenshot-weekly-fill" class="btn btn-secondary btn-sm">Fill 7 days</button></div><div id="screenshot-weekly-rows"></div></div>
+                <div id="screenshot-daily-fields"><div class="form-group"><label for="screenshot-import-date">Date (check the year)</label><input type="date" id="screenshot-import-date" /></div><div class="form-group"><label for="screenshot-import-amount">Total earning (₹)</label><input type="number" id="screenshot-import-amount" min="0" step="0.01" /></div><div class="form-group"><label for="screenshot-import-orders">Completed orders</label><input type="number" id="screenshot-import-orders" min="0" step="1" placeholder="OCR will detect if visible" /></div></div><div id="screenshot-weekly-fields" style="display:none;"><p class="form-help">The weekly total will not be imported. Enter the 7 daily amounts below. You can paste all 7 amounts at once (e.g. 916, 2321, 1727, 205, 0, 342, 37).</p><div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0"><input id="screenshot-weekly-paste" type="text" placeholder="7 amounts comma separated" style="flex:1;min-width:220px"><button type="button" id="screenshot-weekly-fill" class="btn btn-secondary btn-sm">Fill 7 days</button></div><div id="screenshot-weekly-rows"></div></div>
                 <p id="screenshot-import-duplicate" class="form-help" style="margin:.5rem 0 1rem;"></p>
                 <div style="display:flex;gap:.65rem;flex-wrap:wrap;">
                   <button type="button" id="screenshot-import-confirm" class="btn btn-primary btn-sm">✓ Confirm Import</button>
                   <button type="button" id="screenshot-import-cancel" class="btn btn-secondary btn-sm">Cancel</button>
                 </div>
               </div>
-              <p class="form-help" style="margin-top:1rem;">Duplicate protection: repeated entries with the same date and amount are skipped. If a different amount already exists for that date, you will be asked to confirm before it is overwritten. Only Total Earnings (including incentives) are used. OCR runs in your browser; screenshots are not uploaded to the server. Internet access is required for OCR.</p>
+              <p class="form-help" style="margin-top:1rem;">Duplicate protection: repeated entries with the same date and amount are skipped. If a different amount already exists for that date, you will be asked to confirm before it is overwritten. Total Earnings and detected completed order count are imported. Verify OCR values before confirming. OCR runs in your browser; screenshots are not uploaded to the server. Internet access is required for OCR.</p>
             </div>
 
             <div class="report-card" style="border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.04);">
@@ -5155,7 +5155,8 @@
         let date="";
         if(m){const mi=months.indexOf(m[2].slice(0,3).toLowerCase());if(mi>=0)date=String(new Date().getFullYear())+"-"+String(mi+1).padStart(2,"0")+"-"+String(Number(m[1])).padStart(2,"0");}
         const am=[...normalized.matchAll(/[₹Rs.]*\s*([0-9]{1,7}\.[0-9]{1,2})/gi)];
-        return {date,amount:am.length?Number(am[0][1]):NaN,dateFound:!!date,amountFound:!!am.length};
+        const orderMatch=normalized.match(/(?:completed\s+)?orders?\s*[:：-]?\s*(\d{1,4})\b/i)||normalized.match(/\b(\d{1,4})\s+(?:completed\s+)?orders?\b/i);
+         return {date,amount:am.length?Number(am[0][1]):NaN,orders:orderMatch?Number(orderMatch[1]):null,dateFound:!!date,amountFound:!!am.length,ordersFound:!!orderMatch};
       }
       function parseZomatoWeeklyScreenshot(text,words,height,width) {
         const raw=String(text||"").replace(/\s+/g," ");
@@ -5272,8 +5273,9 @@
               const daily=parseZomatoDailyScreenshotText(result.data.text);
               document.getElementById("screenshot-import-date").value=daily.date||"";
               document.getElementById("screenshot-import-amount").value=daily.amountFound?daily.amount.toFixed(2):"";
-              pendingZomatoScreenshotImport={type:"day"};
-              status.textContent=daily.dateFound&&daily.amountFound?"Daily OCR complete. Verify total earnings.":"Enter the date and amount manually.";
+               document.getElementById("screenshot-import-orders").value=daily.ordersFound?String(daily.orders):"";
+              pendingZomatoScreenshotImport={type:"day",ordersFound:daily.ordersFound};
+              status.textContent=daily.dateFound&&daily.amountFound?(daily.ordersFound?"Daily OCR complete. Verify earnings and order count.":"Earnings detected; order count not found. Enter it if visible in screenshot."):"Enter the date and amount manually.";
               updateZomatoScreenshotDuplicateHint();
             }
             preview.style.display="block";btn.disabled=false;
@@ -5309,16 +5311,16 @@
         if(!pendingZomatoScreenshotImport)return;
         const rows=pendingZomatoScreenshotImport.type==="week"
           ? [...document.querySelectorAll("#screenshot-weekly-rows input[data-week-date]")].map((d,i)=>{const raw=document.querySelector('#screenshot-weekly-rows input[data-week-amount="'+i+'"]').value.trim();return {date:d.value,amount:raw===""?NaN:Number(raw)};})
-          : [{date:document.getElementById("screenshot-import-date").value,amount:Number(document.getElementById("screenshot-import-amount").value)}];
-        if(!rows.length||rows.some(r=>!r.date||!Number.isFinite(r.amount)||r.amount<0)){showToast("Enter valid dates and amounts for all rows.","error");return;}
+          : [{date:document.getElementById("screenshot-import-date").value,amount:Number(document.getElementById("screenshot-import-amount").value),orders:document.getElementById("screenshot-import-orders").value.trim()===""?null:Number(document.getElementById("screenshot-import-orders").value)}];
+        if(!rows.length||rows.some(r=>!r.date||!Number.isFinite(r.amount)||r.amount<0||(r.orders!==null&&(!Number.isInteger(r.orders)||r.orders<0)))){showToast("Enter valid dates, amounts and whole order counts.","error");return;}
         const seen=new Set();for(const r of rows){if(seen.has(r.date)){showToast("Duplicate date row found.","error");return;}seen.add(r.date);const[y,m,d]=r.date.split("-").map(Number);if(y<2024||y>2030||m<1||m>12||d<1||d>getDaysInMonth(y,m-1)){showToast("Select a valid date.","error");return;}}
         const changes=[],dups=[];
-        rows.forEach(r=>{const[y,m,d]=r.date.split("-").map(Number);let md;try{md=JSON.parse(localStorage.getItem(getMonthStorageKey(y,m-1))||'{"days":{}}');}catch(e){md={days:{}};}const old=Number(md?.days?.[d]?.zomato||0);if(old===r.amount&&old>0)dups.push(r);else changes.push({...r,y,m:m-1,d,old});});
+        rows.forEach(r=>{const[y,m,d]=r.date.split("-").map(Number);let md;try{md=JSON.parse(localStorage.getItem(getMonthStorageKey(y,m-1))||'{"days":{}}');}catch(e){md={days:{}};}const old=Number(md?.days?.[d]?.zomato||0),oldOrders=md?.days?.[d]?.orders;const sameEarning=old===r.amount&&old>0;const sameOrders=r.orders===null||Number(oldOrders||0)===r.orders;if(sameEarning&&sameOrders)dups.push(r);else changes.push({...r,y,m:m-1,d,old});});
         if(!changes.length){showToast("All entries already exist. Duplicates were skipped.");resetZomatoScreenshotImport();return;}
-        const apply=()=>{const affected=new Set();changes.forEach(r=>{const key=getMonthStorageKey(r.y,r.m);let md=(r.y===AppState.currentYear&&r.m===AppState.currentMonth)?AppState.monthData:JSON.parse(localStorage.getItem(key)||'{"days":{}}');md.days=md.days||{};if(!md.days[r.d])md.days[r.d]={shift1:"Off",shift2:"Off",shift3:"Off",zomato:0};md.days[r.d].zomato=r.amount;if(md!==AppState.monthData){if(!md.monthlyTarget)md.monthlyTarget=AppState.settings.defaultMonthlyTarget;localStorage.setItem(key,JSON.stringify(md));}affected.add(r.y+"-"+r.m);});
+        const apply=()=>{const affected=new Set();changes.forEach(r=>{const key=getMonthStorageKey(r.y,r.m);let md=(r.y===AppState.currentYear&&r.m===AppState.currentMonth)?AppState.monthData:JSON.parse(localStorage.getItem(key)||'{"days":{}}');md.days=md.days||{};if(!md.days[r.d])md.days[r.d]={shift1:"Off",shift2:"Off",shift3:"Off",zomato:0};md.days[r.d].zomato=r.amount;if(r.orders!==null)md.days[r.d].orders=r.orders;if(md!==AppState.monthData){if(!md.monthlyTarget)md.monthlyTarget=AppState.settings.defaultMonthlyTarget;localStorage.setItem(key,JSON.stringify(md));}affected.add(r.y+"-"+r.m);});
           if(affected.has(AppState.currentYear+"-"+AppState.currentMonth)){saveMonthData(AppState.currentYear,AppState.currentMonth);renderAll();}
           affected.forEach(k=>{const[y,m]=k.split("-").map(Number);if(!(y===AppState.currentYear&&m===AppState.currentMonth))pushMonthDataToServer(y,m);});
-          showToast("Imported "+changes.length+" daily entries; "+dups.length+" duplicate(s) skipped.");resetZomatoScreenshotImport();};
+          showToast("Imported "+changes.length+" daily entries and order counts; "+dups.length+" duplicate(s) skipped.");resetZomatoScreenshotImport();};
         const overwrite=changes.filter(r=>r.old>0);if(overwrite.length)showConfirmModal("Replace Existing Earnings?",overwrite.length+" date(s) already have entries. Replace them?",apply);else apply();
       }
 
