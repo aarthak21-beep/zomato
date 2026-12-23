@@ -5618,6 +5618,7 @@
         table.appendChild(tbody);categoryHost.appendChild(table);
       }
 
+      function mxEscapeHtml(v){return String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
       function mxMonthData(year,month){
         if(year===AppState.currentYear&&month===AppState.currentMonth)return AppState.monthData||{};
         try{return JSON.parse(localStorage.getItem(getMonthStorageKey(year,month))||"{}")||{};}catch(e){return {};}
@@ -5665,7 +5666,7 @@
         const billHost=document.getElementById("mx-bill-list");
         if(billHost){
           bills.sort((a,b)=>a.date.localeCompare(b.date));
-          billHost.innerHTML=bills.length?'<table class="data-table" style="width:100%;min-width:420px"><thead><tr><th>Bill</th><th>Due</th><th style="text-align:right">Amount</th><th></th></tr></thead><tbody>'+bills.map(b=>'<tr><td>'+escapeHtml(b.name)+'</td><td>'+b.date+'</td><td class="td-num">'+formatCurrency(b.amount)+'</td><td><button class="btn btn-danger btn-sm" onclick="deleteMotiXBill(\''+b.id+'\')">Delete</button></td></tr>').join('')+'</tbody></table>':'<p class="form-help">No bill reminders added.</p>';
+          billHost.innerHTML=bills.length?'<table class="data-table" style="width:100%;min-width:420px"><thead><tr><th>Bill</th><th>Due</th><th style="text-align:right">Amount</th><th></th></tr></thead><tbody>'+bills.map(b=>'<tr><td>'+mxEscapeHtml(b.name)+'</td><td>'+b.date+'</td><td class="td-num">'+formatCurrency(b.amount)+'</td><td><button class="btn btn-danger btn-sm" onclick="deleteMotiXBill(\''+b.id+'\')">Delete</button></td></tr>').join('')+'</tbody></table>':'<p class="form-help">No bill reminders added.</p>';
           bills.forEach(b=>{const diff=Math.ceil((new Date(b.date+"T00:00:00")-new Date(new Date().toDateString()))/86400000);const key="motix_bill_notice_"+b.id;if(diff>=0&&diff<=3&&!localStorage.getItem(key)){showToast("Bill due "+(diff===0?"today": "in "+diff+" day(s)")+": "+b.name);localStorage.setItem(key,"1");}});
         }
         const yearHost=document.getElementById("mx-year-fund-report");
