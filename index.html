@@ -2745,6 +2745,14 @@
             </div>
           </div>
 
+          <section id="motix-insights" style="margin:0 0 1.5rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;">
+            <article class="kpi-card"><div class="kpi-title">Daily Performance Score <span>🎯</span></div><div class="kpi-value tabular-nums" id="insight-score">—/100</div><div class="kpi-subtext" id="insight-score-note">Based on target pace and logging consistency</div></article>
+            <article class="kpi-card"><div class="kpi-title">Best Time Analysis <span>🕒</span></div><div class="kpi-value" id="insight-best-shift">—</div><div class="kpi-subtext" id="insight-best-shift-note">Most frequently marked work shift (not earnings by shift)</div></article>
+            <article class="kpi-card"><div class="kpi-title">Weekly Comparison <span>📊</span></div><div class="kpi-value tabular-nums" id="insight-week-change">—</div><div class="kpi-subtext" id="insight-week-note">Last 7 days vs previous 7 days</div></article>
+            <article class="kpi-card"><div class="kpi-title">Month-End Prediction <span>🔮</span></div><div class="kpi-value tabular-nums" id="insight-forecast">₹0</div><div class="kpi-subtext" id="insight-forecast-note">Projected from current daily average</div></article>
+            <article class="kpi-card"><div class="kpi-title">Work Streak <span>🔥</span></div><div class="kpi-value tabular-nums" id="insight-streak">0 days</div><div class="kpi-subtext" id="insight-streak-note">Consecutive days with earnings logged</div></article>
+          </section>
+
           <!-- Charts Row (Daily Bar Chart & Cumulative Trajectory) -->
           <div class="charts-row">
             <div class="chart-card">
@@ -4249,6 +4257,68 @@
         };
       }
 
+      // --- MOTIX PERFORMANCE INSIGHTS ---
+      function renderMotixInsights(calcData) {
+        const rows = calcData.rows || [];
+        const today = new Date();
+        const isCurrentMonth = today.getFullYear() === AppState.currentYear && today.getMonth() === AppState.currentMonth;
+        const elapsed = isCurrentMonth ? Math.max(1, Math.min(calcData.totalDays, today.getDate())) : calcData.totalDays;
+        const loggedRows = rows.filter(r => r.dayNum <= elapsed && r.total > 0);
+        const expectedByNow = calcData.monthlyTarget > 0 ? calcData.monthlyTarget * elapsed / calcData.totalDays : 0;
+        const paceScore = expectedByNow > 0 ? Math.min(50, (calcData.grandTotalActual / expectedByNow) * 50) : 0;
+        const consistencyScore = elapsed > 0 ? (loggedRows.length / elapsed) * 30 : 0;
+        let streak = 0;
+        for (let d = elapsed; d >= 1; d--) {
+          if ((Number(AppState.monthData.days[d]?.zomato) || 0) > 0) streak++;
+          else if (streak > 0) break;
+        }
+        const score = Math.round(Math.min(100, paceScore + consistencyScore + Math.min(20, streak / 7 * 20)));
+        document.getElementById("insight-score").textContent = score + "/100";
+        document.getElementById("insight-score-note").textContent = calcData.monthlyTarget > 0
+          ? "Target pace " + Math.round(paceScore) + "/50 · logging " + Math.round(consistencyScore) + "/30 · streak " + Math.round(Math.min(20, streak / 7 * 20)) + "/20"
+          : "Set a monthly target for a meaningful score.";
+
+        const shiftCounts = [0, 0, 0];
+        rows.forEach(r => {
+          if (r.dayNum > elapsed) return;
+          [r.shift1, r.shift2, r.shift3].forEach((v, i) => {
+            const value = String(v || "").trim().toLowerCase();
+            if (value && !["off", "no", "0", "false", "—", "-"].includes(value)) shiftCounts[i]++;
+          });
+        });
+        const shiftIndex = shiftCounts.indexOf(Math.max(...shiftCounts));
+        const shiftLabels = (AppState.settings.columns || []).filter(c => c.isShift).map(c => c.label);
+        const bestShift = Math.max(...shiftCounts) > 0 ? (shiftLabels[shiftIndex] || ("Shift " + (shiftIndex + 1))) : "No shift data";
+        document.getElementById("insight-best-shift").textContent = bestShift;
+        document.getElementById("insight-best-shift-note").textContent = Math.max(...shiftCounts) > 0
+          ? shiftCounts[shiftIndex] + " days marked · attendance frequency only; earnings aren't split by shift"
+          : "Mark your shifts in the daily log to see the most-worked time.";
+
+        const endDay = elapsed;
+        const recentStart = Math.max(1, endDay - 6);
+        const priorEnd = recentStart - 1;
+        const priorStart = Math.max(1, priorEnd - 6);
+        const recentTotal = rows.filter(r => r.dayNum >= recentStart && r.dayNum <= endDay).reduce((a,r) => a + r.total, 0);
+        const priorTotal = rows.filter(r => r.dayNum >= priorStart && r.dayNum <= priorEnd).reduce((a,r) => a + r.total, 0);
+        const weekEl = document.getElementById("insight-week-change");
+        const weekNote = document.getElementById("insight-week-note");
+        if (priorEnd < priorStart || priorTotal === 0) {
+          weekEl.textContent = formatCurrency(recentTotal);
+          weekNote.textContent = "Recent 7-day earnings · not enough previous-week data";
+        } else {
+          const change = ((recentTotal - priorTotal) / priorTotal) * 100;
+          weekEl.textContent = (change >= 0 ? "+" : "") + change.toFixed(1) + "%";
+          weekNote.textContent = formatCurrency(recentTotal) + " recent vs " + formatCurrency(priorTotal) + " previous 7 days";
+          weekEl.style.color = change >= 0 ? "var(--green-pos)" : "var(--red-neg)";
+        }
+
+        const forecast = elapsed > 0 ? (calcData.grandTotalActual / elapsed) * calcData.totalDays : 0;
+        document.getElementById("insight-forecast").textContent = formatCurrency(forecast);
+        document.getElementById("insight-forecast-note").textContent = "At " + formatCurrency(calcData.grandTotalActual / elapsed) + "/day average · " + (isCurrentMonth ? "month-end estimate" : "full-month actual pace estimate");
+        document.getElementById("insight-streak").textContent = streak + " day" + (streak === 1 ? "" : "s");
+        document.getElementById("insight-streak-note").textContent = streak > 0 ? "Current consecutive earning days" : "Log earnings daily to start a streak.";
+      }
+
       // --- RENDER ALL COMPONENTS ---
       function renderAll() {
         const calcData = calculateMonthRows();
@@ -4261,6 +4331,7 @@
 
         // 2. Render KPI Cards
         renderKPICards(calcData);
+        renderMotixInsights(calcData);
 
         // 3. Render Master Table
         renderTable(calcData);
