@@ -3457,16 +3457,54 @@
           return;
         }
         try {
+          const storageKey = getMonthStorageKey(year, month);
+          const raw = localStorage.getItem(storageKey);
+          if (!raw) return;
           await googleSheetRequest({
             action: "save",
             monthKey: `${year}_${month}`,
-            data: JSON.stringify(AppState.monthData)
+            data: raw
           });
           triggerSavedIndicator(true);
         } catch (err) {
           console.error("Google Sheets save failed:", err);
           triggerSavedIndicator(false);
         }
+      }
+
+      // Merge legacy month records without discarding either device's distinct entries.
+      // For conflicting scalar values, the record with the newer sync timestamp wins.
+      function mergeMonthRecords(localData, remoteData) {
+        const local = localData && typeof localData === "object" ? localData : {};
+        const remote = remoteData && typeof remoteData === "object" ? remoteData : {};
+        const localTime = Number(local._syncUpdatedAt || 0);
+        const remoteTime = Number(remote._syncUpdatedAt || 0);
+        const preferLocal = localTime >= remoteTime;
+        const merge = (a, b) => {
+          if (Array.isArray(a) || Array.isArray(b)) {
+            const aa = Array.isArray(a) ? a : [];
+            const bb = Array.isArray(b) ? b : [];
+            const seen = new Set();
+            return [...aa, ...bb].filter(item => {
+              const key = JSON.stringify(item);
+              if (seen.has(key)) return false;
+              seen.add(key);
+              return true;
+            });
+          }
+          if (a && b && typeof a === "object" && typeof b === "object") {
+            const out = {};
+            new Set([...Object.keys(a), ...Object.keys(b)]).forEach(key => {
+              if (key in a && key in b) out[key] = merge(a[key], b[key]);
+              else out[key] = key in a ? a[key] : b[key];
+            });
+            return out;
+          }
+          return preferLocal ? (a !== undefined ? a : b) : (b !== undefined ? b : a);
+        };
+        const merged = merge(local, remote);
+        merged._syncUpdatedAt = Math.max(localTime, remoteTime, Date.now());
+        return merged;
       }
 
       async function syncWithServer(showFeedback = false) {
@@ -3487,23 +3525,45 @@
           const result = await googleSheetRequest({ action: "list" });
           const remoteMonths = result.months || {};
 
-          Object.keys(remoteMonths).forEach((monthKey) => {
-            const parts = monthKey.split("_");
-            if (parts.length === 2) {
-              localStorage.setItem(`zomato_data_${parts[0]}_${parts[1]}`, JSON.stringify(remoteMonths[monthKey]));
-            }
-          });
-
           const localMonthKeys = [];
           for (let i = 0; i < localStorage.length; i++) {
             const key = localStorage.key(i);
             if (key && key.startsWith("zomato_data_")) localMonthKeys.push(key);
           }
-          for (const storageKey of localMonthKeys) {
-            const monthKey = storageKey.slice("zomato_data_".length);
-            if (!Object.prototype.hasOwnProperty.call(remoteMonths, monthKey)) {
-              const localData = JSON.parse(localStorage.getItem(storageKey) || "{}");
-              await googleSheetRequest({ action: "save", monthKey, data: JSON.stringify(localData) });
+          const localByMonth = new Map(localMonthKeys.map(key => [
+            key.slice("zomato_data_".length), key
+          ]));
+          const allMonthKeys = new Set([
+            ...Object.keys(remoteMonths),
+            ...localByMonth.keys()
+          ]);
+
+          for (const monthKey of allMonthKeys) {
+            if (!/^\\d{4}_\\d{1,2}$/.test(monthKey)) continue;
+            const storageKey = localByMonth.get(monthKey) ||
+              `zomato_data_${monthKey.replace("_", "_")}`;
+            const localRaw = localStorage.getItem(storageKey);
+            const remoteData = remoteMonths[monthKey];
+            if (localRaw && remoteData) {
+              let localData;
+              try { localData = JSON.parse(localRaw); } catch (e) { localData = {}; }
+              const localTime = Number(localData?._syncUpdatedAt || 0);
+              const remoteTime = Number(remoteData?._syncUpdatedAt || 0);
+              let resolved;
+              if (localTime && remoteTime && localTime !== remoteTime) {
+                resolved = localTime > remoteTime ? localData : remoteData;
+              } else {
+                resolved = mergeMonthRecords(localData, remoteData);
+              }
+              const serialized = JSON.stringify(resolved);
+              localStorage.setItem(storageKey, serialized);
+              if (serialized !== JSON.stringify(remoteData)) {
+                await googleSheetRequest({ action: "save", monthKey, data: serialized });
+              }
+            } else if (localRaw && !remoteData) {
+              await googleSheetRequest({ action: "save", monthKey, data: localRaw });
+            } else if (!localRaw && remoteData) {
+              localStorage.setItem(storageKey, JSON.stringify(remoteData));
             }
           }
 
@@ -3574,13 +3634,14 @@
       function saveMonthData(year, month) {
         const key = getMonthStorageKey(year, month);
         try {
+          AppState.monthData._syncUpdatedAt = Date.now();
           localStorage.setItem(key, JSON.stringify(AppState.monthData));
-          triggerSavedIndicator(true);
+          triggerSavedIndicator(false);
         } catch (e) {
           console.error("Error saving month data", e);
         }
 
-        // Auto-sync to server for mobile/laptop real-time reflection
+        // Auto-sync the exact month saved (not whichever month is currently open).
         clearTimeout(syncDebounceTimer);
         syncDebounceTimer = setTimeout(() => {
           pushMonthDataToServer(year, month);
