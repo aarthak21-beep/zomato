@@ -3539,9 +3539,9 @@
           ]);
 
           for (const monthKey of allMonthKeys) {
-            if (!/^\\d{4}_\\d{1,2}$/.test(monthKey)) continue;
+            if (!/^\d{4}_\d{1,2}$/.test(monthKey)) continue;
             const storageKey = localByMonth.get(monthKey) ||
-              `zomato_data_${monthKey.replace("_", "_")}`;
+              `zomato_data_${monthKey}`;
             const localRaw = localStorage.getItem(storageKey);
             const remoteData = remoteMonths[monthKey];
             if (localRaw && remoteData) {
