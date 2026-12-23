@@ -2891,6 +2891,7 @@
               <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Date<input id="expense-date" class="text-input" type="date" required /></label>
               <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Type<select id="expense-type" class="select-input"><option value="work">Work Expense</option><option value="household">Household Expense</option><option value="given">Money Given (Expense)</option><option value="extra">Extra Income</option></select></label>
               <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Category<select id="expense-category" class="select-input"><optgroup label="Work"><option>Food &amp; Water</option><option>Bike Maintenance</option><option>Mobile Recharge</option><option>Parking / Toll</option><option>Other</option></optgroup><optgroup label="Household"><option>Light Bill</option><option>Gas Bill</option><option>House Rent</option><option>Grocery</option><option>Mobile / Internet</option><option>Medical</option><option>Travel</option><option>Education</option><option>Money Given</option><option>Other</option></optgroup><option>Extra Income</option></select></label>
+              <label id="expense-person-wrap" style="display:none;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Person / Paid To<input id="expense-person" class="text-input" type="text" maxlength="60" placeholder="e.g. Father, Sister, Friend" /></label>
               <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Amount (₹)<input id="expense-amount" class="text-input" type="number" min="0.01" step="0.01" placeholder="e.g. 150" required /></label>
               
               <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Note (optional)<input id="expense-note" class="text-input" type="text" maxlength="100" placeholder="Optional details" /></label>
@@ -3965,14 +3966,21 @@
         document.getElementById("expense-entry-form").addEventListener("submit", addExpense);
         const expenseToday=new Date();
         document.getElementById("expense-date").value=expenseToday.getFullYear()+"-"+String(expenseToday.getMonth()+1).padStart(2,"0")+"-"+String(expenseToday.getDate()).padStart(2,"0");
-        document.getElementById("expense-type").addEventListener("change",(e)=>{
-          const type=e.target.value;
+        const expenseTypeSelect=document.getElementById("expense-type");
+        const expensePersonWrap=document.getElementById("expense-person-wrap");
+        const expensePersonInput=document.getElementById("expense-person");
+        const updateExpenseTypeFields=()=>{
+          const type=expenseTypeSelect.value;
           const category=document.getElementById("expense-category");
+          expensePersonWrap.style.display=type==="given"?"grid":"none";
+          expensePersonInput.required=type==="given";
           if(type==="given")category.value="Money Given";
           else if(type==="extra")category.value="Extra Income";
           else if(type==="household")category.value="Light Bill";
           else category.value="Food & Water";
-        });
+        };
+        expenseTypeSelect.addEventListener("change",updateExpenseTypeFields);
+        updateExpenseTypeFields();
         document.getElementById("expense-list").addEventListener("click", (e) => {
           const incomeButton=e.target.closest("button[data-extra-income-id]");
           if(incomeButton){deleteExtraIncome(incomeButton.dataset.extraIncomeId);return;}
@@ -4739,10 +4747,12 @@
         const category=document.getElementById("expense-category").value;
         const amount=Number(document.getElementById("expense-amount").value);
         const note=document.getElementById("expense-note").value.trim();
+        const person=document.getElementById("expense-person").value.trim();
         
         const [year,month]=String(date).split("-").map(Number);
         if(!date||year!==AppState.currentYear||month-1!==AppState.currentMonth){showToast("Choose a date in the currently selected month.","error");return;}
         if(!Number.isFinite(amount)||amount<=0){showToast("Enter a valid amount.","error");return;}
+        if(type==="given"&&!person){showToast("Enter the person's name for Money Given.","error");document.getElementById("expense-person").focus();return;}
         
         const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
         if(type==="work"){
@@ -4753,11 +4763,13 @@
           AppState.monthData.extraIncome.push({id,date,category,amount:Math.round(amount*100)/100,note});
         }else{
           if(!Array.isArray(AppState.monthData.personalExpenses))AppState.monthData.personalExpenses=[];
-          AppState.monthData.personalExpenses.push({id,date,type:"expense",category,amount:Math.round(amount*100)/100,note});
+          AppState.monthData.personalExpenses.push({id,date,type:"expense",category,person:type==="given"?person:"",amount:Math.round(amount*100)/100,note});
         }
         saveMonthData(AppState.currentYear,AppState.currentMonth);
         document.getElementById("expense-entry-form").reset();
         document.getElementById("expense-date").value=date;
+        document.getElementById("expense-person-wrap").style.display="none";
+        document.getElementById("expense-person").required=false;
         
         renderAll();showToast("Expense added.");
       }
