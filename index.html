@@ -2881,24 +2881,6 @@
               <div class="kpi-card"><div class="kpi-title">Total Expenses</div><div class="kpi-value tabular-nums" id="expense-total-cost">₹0</div></div>
               <div class="kpi-card"><div class="kpi-title">Net Profit</div><div class="kpi-value tabular-nums" id="expense-net-profit">₹0</div><div class="kpi-subtext">After logged expenses</div></div>
             </div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.75rem;margin:0 0 1rem;">
-              <div style="padding:1rem;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;">
-                <label style="display:grid;gap:.45rem;font-size:.8rem;color:var(--text-secondary);">Monthly Savings Goal (₹)<input id="savings-goal-input" class="text-input" type="number" min="0" step="100" placeholder="10000" /></label>
-                <div style="height:7px;background:var(--border-subtle);border-radius:99px;overflow:hidden;margin-top:.7rem;"><div id="savings-progress-bar" style="height:100%;width:0%;background:var(--green-pos);"></div></div>
-                <div id="savings-progress-text" class="table-meta-text" style="margin-top:.4rem;">Set a savings goal to track your progress.</div>
-              </div>
-            </div>
-            <form id="savings-entry-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.65rem;align-items:end;padding:1rem;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;margin-bottom:1rem;">
-              <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Date<input id="savings-date" class="text-input" type="date" required /></label>
-              <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Amount saved (₹)<input id="savings-amount" class="text-input" type="number" min="0.01" step="0.01" placeholder="e.g. 300" required /></label>
-              <button class="btn btn-primary" type="submit">＋ Add to Savings</button>
-            </form>
-            <div style="overflow-x:auto;margin:0 0 1rem;">
-              <table class="earning-table" style="min-width:420px;width:100%;">
-                <thead><tr><th>Date</th><th class="th-num">Saved</th><th>Action</th></tr></thead>
-                <tbody id="savings-list"><tr><td colspan="3" style="text-align:center;color:var(--text-muted);">No savings entries yet.</td></tr></tbody>
-              </table>
-            </div>
             <div id="daily-log-reminder" class="table-meta-text" role="status" style="margin:0 0 1rem;padding:.7rem .9rem;border:1px solid var(--border-subtle);border-radius:10px;">Daily reminder: log today's Zomato earnings.</div>
             <div class="kpi-grid" style="margin:0 0 1rem;">
               <div class="kpi-card"><div class="kpi-title">Personal Expenses</div><div class="kpi-value tabular-nums" id="personal-expense-total">₹0</div></div>
@@ -4000,20 +3982,6 @@
           const button = e.target.closest("button[data-expense-id]");
           if (button) deleteExpense(button.dataset.expenseId);
         });
-        document.getElementById("savings-goal-input").addEventListener("change", (e) => {
-          AppState.monthData.savingsGoal = Math.max(0, Number(e.target.value) || 0);
-          saveMonthData(AppState.currentYear, AppState.currentMonth);
-          renderAll();
-          showToast("Savings goal updated.");
-        });
-        document.getElementById("savings-entry-form").addEventListener("submit", addSavingsEntry);
-        document.getElementById("savings-list").addEventListener("click", (e) => {
-          const button = e.target.closest("button[data-savings-id]");
-          if (button) deleteSavingsEntry(button.dataset.savingsId);
-        });
-        const savingsDateInput = document.getElementById("savings-date");
-        const todayForSavings = new Date();
-        savingsDateInput.value = todayForSavings.getFullYear() + "-" + String(todayForSavings.getMonth() + 1).padStart(2, "0") + "-" + String(todayForSavings.getDate()).padStart(2, "0");
         const expenseDate = document.getElementById("expense-date");
         const todayForExpense = new Date();
         expenseDate.value = todayForExpense.getFullYear() + "-" + String(todayForExpense.getMonth() + 1).padStart(2, "0") + "-" + String(todayForExpense.getDate()).padStart(2, "0");
@@ -4685,31 +4653,6 @@
         const totalExpenses = manualExpenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
           + bikeRentExpenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
         const netProfit = calcData.grandTotalActual - totalExpenses;
-        const savingsGoal = Math.max(0, Number(AppState.monthData.savingsGoal) || 0);
-        const savingsEntries = Array.isArray(AppState.monthData.savingsEntries) ? AppState.monthData.savingsEntries : [];
-        const totalSaved = savingsEntries.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-        const savingsPct = savingsGoal > 0 ? Math.max(0, Math.min(100, (totalSaved / savingsGoal) * 100)) : 0;
-        document.getElementById("savings-goal-input").value = savingsGoal || "";
-        document.getElementById("savings-progress-bar").style.width = savingsPct + "%";
-        document.getElementById("savings-progress-text").textContent = savingsGoal > 0
-          ? formatCurrency(totalSaved) + " / " + formatCurrency(savingsGoal) + " saved · " + savingsPct.toFixed(0) + "%"
-          : formatCurrency(totalSaved) + " saved · Set a monthly goal to track progress.";
-        const savingsList = document.getElementById("savings-list");
-        savingsList.innerHTML = "";
-        if (!savingsEntries.length) {
-          const row = document.createElement("tr");
-          row.innerHTML = '<td colspan="3" style="text-align:center;color:var(--text-muted);">No savings entries yet.</td>';
-          savingsList.appendChild(row);
-        } else {
-          savingsEntries.slice().sort((a,b) => String(b.date).localeCompare(String(a.date))).forEach((item) => {
-            const row = document.createElement("tr");
-            const dateCell = document.createElement("td"); dateCell.textContent = item.date || "";
-            const amountCell = document.createElement("td"); amountCell.className = "td-num tabular-nums"; amountCell.textContent = formatCurrency(Number(item.amount) || 0);
-            const actionCell = document.createElement("td");
-            const remove = document.createElement("button"); remove.type = "button"; remove.className = "btn btn-danger btn-sm"; remove.textContent = "Delete"; remove.dataset.savingsId = String(item.id);
-            actionCell.appendChild(remove); row.append(dateCell, amountCell, actionCell); savingsList.appendChild(row);
-          });
-        }
         const today = new Date();
         const isSelectedCurrentMonth = today.getFullYear() === AppState.currentYear && today.getMonth() === AppState.currentMonth;
         const todayData = AppState.monthData.days[today.getDate()] || {};
@@ -4774,28 +4717,6 @@
             list.appendChild(row);
           });
         }
-      }
-
-      function addSavingsEntry(event) {
-        event.preventDefault();
-        const date = document.getElementById("savings-date").value;
-        const amount = Number(document.getElementById("savings-amount").value);
-        if (!date || !Number.isFinite(amount) || amount <= 0) { showToast("Enter a valid savings date and amount.", "error"); return; }
-        if (!Array.isArray(AppState.monthData.savingsEntries)) AppState.monthData.savingsEntries = [];
-        AppState.monthData.savingsEntries.push({ id: Date.now(), date, amount });
-        saveMonthData(AppState.currentYear, AppState.currentMonth);
-        document.getElementById("savings-entry-form").reset();
-        const d = new Date(); document.getElementById("savings-date").value = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
-        renderAll();
-        showToast("Savings entry added. Net Profit is unchanged.");
-      }
-
-      function deleteSavingsEntry(id) {
-        const entries = Array.isArray(AppState.monthData.savingsEntries) ? AppState.monthData.savingsEntries : [];
-        AppState.monthData.savingsEntries = entries.filter(item => String(item.id) !== String(id));
-        saveMonthData(AppState.currentYear, AppState.currentMonth);
-        renderAll();
-        showToast("Savings entry deleted.");
       }
 
       function addExpense(event) {
