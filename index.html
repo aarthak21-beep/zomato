@@ -2873,7 +2873,7 @@
             <div class="table-top-actions">
               <div>
                 <div class="table-heading">Expense Tracker &amp; Net Profit</div>
-                <div class="table-meta-text">Electric bike rent auto-calculated on worked days: below ₹350 = ₹197, ₹350–₹999.99 = ₹172, ₹1,000+ = ₹152. Off days are not charged. Net profit = earnings − expenses.</div>
+                <div class="table-meta-text">Electric bike rent auto-calculated on worked days: below ₹350 = ₹197, ₹350–₹999.99 = ₹172, ₹1,000+ = ₹152. Rent is charged every calendar day, including Off days. Net profit = earnings − expenses.</div>
               </div>
             </div>
             <div class="kpi-grid" style="margin:0 0 1rem;">
@@ -4448,12 +4448,8 @@
 
       function renderExpenseTracker(calcData) {
         const manualExpenses = Array.isArray(AppState.monthData.expenses) ? AppState.monthData.expenses : [];
-        // Auto-charge rent only on worked days; days marked Off are excluded.
+        // Bike rent is charged every calendar day, including Off days.
         const bikeRentExpenses = (calcData.rows || [])
-          .filter(row => row.total > 0 || [row.shift1, row.shift2, row.shift3].some(shift => {
-            const value = String(shift || "").trim().toLowerCase();
-            return value && !["off", "no", "0", "false", "—", "-"].includes(value);
-          }))
           .map(row => {
             const dateObj = new Date(AppState.currentYear, AppState.currentMonth, row.dayNum);
             const date = dateObj.getFullYear() + "-" + String(dateObj.getMonth() + 1).padStart(2, "0") + "-" + String(dateObj.getDate()).padStart(2, "0");
