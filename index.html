@@ -3196,14 +3196,14 @@
               </div>
               <div id="screenshot-ocr-status" class="form-help" aria-live="polite">Ready. Use a screenshot from the Day tab only. Total earnings include incentives.</div>
               <div id="screenshot-import-preview" style="display:none;margin-top:1rem;padding:1rem;border:1px solid rgba(214,181,109,.28);border-radius:12px;background:rgba(5,12,20,.38);">
-                <div id="screenshot-daily-fields"><div class="form-group"><label for="screenshot-import-date">Date (check the year)</label><input type="date" id="screenshot-import-date" /></div><div class="form-group"><label for="screenshot-import-amount">Total earning (₹)</label><input type="number" id="screenshot-import-amount" min="0" step="0.01" /></div></div><div id="screenshot-weekly-fields" style="display:none;"><p class="form-help">The weekly total will not be imported. Enter the 7 daily amounts below. You can paste all 7 amounts at once (e.g. 916, 2321, 1727, 205, 0, 342, 37).</p><div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0"><input id="screenshot-weekly-paste" type="text" placeholder="7 amounts comma separated" style="flex:1;min-width:220px"><button type="button" id="screenshot-weekly-fill" class="btn btn-secondary btn-sm">Fill 7 days</button></div><div id="screenshot-weekly-rows"></div></div>
+                <div id="screenshot-daily-fields"><div class="form-group"><label for="screenshot-import-date">Date (check the year)</label><input type="date" id="screenshot-import-date" /></div><div class="form-group"><label for="screenshot-import-amount">Order Earning only (₹)</label><input type="number" id="screenshot-import-amount" min="0" step="0.01" /></div></div><div id="screenshot-weekly-fields" style="display:none;"><p class="form-help">The weekly total will not be imported. Enter the 7 daily amounts below. You can paste all 7 amounts at once (e.g. 916, 2321, 1727, 205, 0, 342, 37).</p><div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0"><input id="screenshot-weekly-paste" type="text" placeholder="7 amounts comma separated" style="flex:1;min-width:220px"><button type="button" id="screenshot-weekly-fill" class="btn btn-secondary btn-sm">Fill 7 days</button></div><div id="screenshot-weekly-rows"></div></div>
                 <p id="screenshot-import-duplicate" class="form-help" style="margin:.5rem 0 1rem;"></p>
                 <div style="display:flex;gap:.65rem;flex-wrap:wrap;">
                   <button type="button" id="screenshot-import-confirm" class="btn btn-primary btn-sm">✓ Confirm Import</button>
                   <button type="button" id="screenshot-import-cancel" class="btn btn-secondary btn-sm">Cancel</button>
                 </div>
               </div>
-              <p class="form-help" style="margin-top:1rem;">Duplicate protection: repeated entries with the same date and amount are skipped. If a different amount already exists for that date, you will be asked to confirm before it is overwritten. Total Earnings are imported. Verify OCR values before confirming. OCR runs in your browser; screenshots are not uploaded to the server. Internet access is required for OCR.</p>
+              <p class="form-help" style="margin-top:1rem;">Duplicate protection: repeated entries with the same date and amount are skipped. If a different amount already exists for that date, you will be asked to confirm before it is overwritten. Only the Order Earning amount is imported from daily screenshots. Tips, incentives, bonuses and total earnings are ignored. Verify OCR values before confirming. OCR runs in your browser; screenshots are not uploaded to the server. Internet access is required for OCR.</p>
             </div>
 
             <div class="report-card" style="border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.04);">
@@ -5382,13 +5382,24 @@
       }
 
       function parseZomatoDailyScreenshotText(text) {
-        const normalized=String(text||"").replace(/,/g,"").replace(/\s+/g," ");
+        const raw=String(text||"").replace(/,/g,"");
+        const normalized=raw.replace(/\s+/g," ");
         const m=normalized.match(/\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\b/i);
         const months=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
         let date="";
         if(m){const mi=months.indexOf(m[2].slice(0,3).toLowerCase());if(mi>=0)date=String(new Date().getFullYear())+"-"+String(mi+1).padStart(2,"0")+"-"+String(Number(m[1])).padStart(2,"0");}
-        const am=[...normalized.matchAll(/[₹Rs.]*\s*([0-9]{1,7}\.[0-9]{1,2})/gi)];
-        return {date,amount:am.length?Number(am[0][1]):NaN,dateFound:!!date,amountFound:!!am.length};
+        // Import ONLY the amount explicitly associated with the Order Earning label.
+        // Never fall back to the first/total amount, tips, incentives or bonuses.
+        const label=normalized.match(/order\s*earnings?/i);
+        let amount=NaN;
+        if(label){
+          const start=label.index+label[0].length;
+          const nearby=normalized.slice(start,start+100);
+          const value=nearby.match(/(?:₹|Rs\.?\s*)\s*([0-9]{1,7}(?:\.[0-9]{1,2})?)/i)
+            || nearby.match(/\b([0-9]{1,7}\.[0-9]{1,2})\b/);
+          if(value)amount=Number(value[1]);
+        }
+        return {date,amount,dateFound:!!date,amountFound:Number.isFinite(amount)};
       }
       function parseZomatoWeeklyScreenshot(text,words,height,width) {
         const raw=String(text||"").replace(/\s+/g," ");
@@ -5486,7 +5497,7 @@
               weekly.forEach((r,i)=>{
                 const row=document.createElement("div");row.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.5rem 0";
                 const d=document.createElement("input");d.type="date";d.value=r.date;d.dataset.weekDate=i;
-                const a=document.createElement("input");a.type="number";a.min="0";a.step=".01";a.placeholder="Check graph amount";a.value=r.amount;a.dataset.weekAmount=i;
+                const a=document.createElement("input");a.type="number";a.min="0";a.step=".01";a.placeholder="Order Earning (₹)";a.value=r.amount;a.dataset.weekAmount=i;
                 const dl=document.createElement("label");dl.textContent="Date";const al=document.createElement("label");al.textContent="Daily total (₹)";
                 const l=document.createElement("div"),rr=document.createElement("div");l.append(dl,d);rr.append(al,a);row.append(l,rr);host.append(row);
               });
