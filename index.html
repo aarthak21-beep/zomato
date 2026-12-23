@@ -2969,6 +2969,9 @@
               </table>
             </div>
             <p class="form-help" style="margin-top:.6rem;">सर्व saved months मधील खर्च. Bike Rent मध्ये 25-12-2027 पासूनचे पूर्ण झालेले दिवस समाविष्ट आहेत.</p>
+            <h4 style="margin-top:1.2rem;">Category-wise Month Comparison</h4>
+            <div class="table-wrap" style="overflow-x:auto;" id="all-expenses-category-wrap"></div>
+            <p class="form-help" style="margin-top:.5rem;">उदा. Light Bill साठी Jan, Feb, March अशा प्रत्येक महिन्यात किती भरले ते इथे दिसेल.</p>
           </section>
 
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;">
@@ -5479,64 +5482,83 @@
       function renderAllExpensesMonthlyReport() {
         const body=document.getElementById("all-expenses-monthly-body");
         const foot=document.getElementById("all-expenses-monthly-foot");
-        if(!body||!foot)return;
-        const months=[];
+        const categoryHost=document.getElementById("all-expenses-category-wrap");
+        if(!body||!foot||!categoryHost)return;
+        const months=[], categoryTotals={};
         const now=new Date();
         const todayKey=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
         const keys=[];
         for(let i=0;i<localStorage.length;i++){
-          const key=localStorage.key(i);
-          const match=key&&key.match(/^zomato_data_(\d{4})_(\d{1,2})$/);
+          const key=localStorage.key(i),match=key&&key.match(/^zomato_data_(\\d{4})_(\\d{1,2})$/);
           if(match)keys.push({key,year:Number(match[1]),month:Number(match[2])});
         }
-        keys.sort((a,b)=>b.year-a.year||b.month-a.month);
+        keys.sort((a,b)=>a.year-b.year||a.month-b.month);
+        const addCategory=(name,monthKey,amount)=>{
+          const value=Number(amount)||0;if(value<=0)return;
+          if(!categoryTotals[name])categoryTotals[name]={};
+          categoryTotals[name][monthKey]=(categoryTotals[name][monthKey]||0)+value;
+        };
         let totals={work:0,household:0,given:0,bike:0,all:0};
         keys.forEach(({key,year,month})=>{
           let data={};try{data=JSON.parse(localStorage.getItem(key)||"{}");}catch(_){return;}
-          const work=(Array.isArray(data.expenses)?data.expenses:[]).reduce((n,x)=>n+(Number(x.amount)||0),0);
-          let household=0,given=0;
+          const monthKey=year+"-"+String(month+1).padStart(2,"0");
+          const label=MONTH_NAMES[month]+" "+year;
+          let work=0,household=0,given=0;
+          (Array.isArray(data.expenses)?data.expenses:[]).forEach(x=>{
+            const amount=Number(x.amount)||0;work+=amount;
+            addCategory("Work · "+(x.category||"Other"),monthKey,amount);
+          });
           (Array.isArray(data.personalExpenses)?data.personalExpenses:[]).forEach(x=>{
             const amount=Number(x.amount)||0;
-            if(x.person||x.category==="Money Given"||x.type==="given"||x.type==="lent")given+=amount;
-            else household+=amount;
+            if(x.person||x.category==="Money Given"||x.type==="given"||x.type==="lent"){
+              given+=amount;addCategory("Money Given"+(x.person?" · "+x.person:""),monthKey,amount);
+            }else{
+              household+=amount;addCategory("Household · "+(x.category||"Other"),monthKey,amount);
+            }
           });
-          const lastDay=new Date(year,month+1,0).getDate();
-          let bike=0;
+          const lastDay=new Date(year,month+1,0).getDate();let bike=0;
           for(let day=1;day<=lastDay;day++){
             const date=year+"-"+String(month+1).padStart(2,"0")+"-"+String(day).padStart(2,"0");
             if(date<"2027-12-25"||date>todayKey)continue;
-            const earning=Number(data.days?.[day]?.zomato)||0;
-            bike+=getElectricBikeRent(earning);
+            const rent=getElectricBikeRent(Number(data.days?.[day]?.zomato)||0);
+            bike+=rent;addCategory("Electric Bike Rent",monthKey,rent);
           }
           const all=work+household+given+bike;
-          if(work||household||given||bike){
-            months.push({label:MONTH_NAMES[month]+" "+year,work,household,given,bike,all});
-            totals.work+=work;totals.household+=household;totals.given+=given;totals.bike+=bike;totals.all+=all;
-          }
+          if(all>0)months.push({key:monthKey,label,work,household,given,bike,all});
+          totals.work+=work;totals.household+=household;totals.given+=given;totals.bike+=bike;totals.all+=all;
         });
         body.innerHTML="";
-        if(!months.length){
-          body.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No saved expense records found.</td></tr>';
-        }else{
-          months.forEach(m=>{
-            const tr=document.createElement("tr");
-            [m.label,m.work,m.household,m.given,m.bike,m.all].forEach((v,i)=>{
-              const td=document.createElement("td");
-              td.textContent=i===0?v:formatCurrency(v);
-              if(i>0){td.className="td-num tabular-nums";td.style.textAlign="right";}
-              if(i===5)td.style.fontWeight="800";
-              tr.appendChild(td);
-            });
-            body.appendChild(tr);
-          });
-        }
-        foot.innerHTML="";
-        const tr=document.createElement("tr");
-        ["Grand Total",totals.work,totals.household,totals.given,totals.bike,totals.all].forEach((v,i)=>{
-          const td=document.createElement("td");td.textContent=i===0?v:formatCurrency(v);
-          td.style.fontWeight="800";if(i>0){td.className="td-num tabular-nums";td.style.textAlign="right";}tr.appendChild(td);
+        if(!months.length)body.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No saved expense records found.</td></tr>';
+        else months.slice().reverse().forEach(m=>{
+          const tr=document.createElement("tr");
+          [m.label,m.work,m.household,m.given,m.bike,m.all].forEach((v,i)=>{
+            const td=document.createElement("td");td.textContent=i===0?v:formatCurrency(v);
+            if(i>0){td.className="td-num tabular-nums";td.style.textAlign="right";}if(i===5)td.style.fontWeight="800";tr.appendChild(td);
+          });body.appendChild(tr);
         });
-        foot.appendChild(tr);
+        foot.innerHTML="";const totalRow=document.createElement("tr");
+        ["Grand Total",totals.work,totals.household,totals.given,totals.bike,totals.all].forEach((v,i)=>{
+          const td=document.createElement("td");td.textContent=i===0?v:formatCurrency(v);td.style.fontWeight="800";
+          if(i>0){td.className="td-num tabular-nums";td.style.textAlign="right";}totalRow.appendChild(td);
+        });foot.appendChild(totalRow);
+        categoryHost.innerHTML="";
+        const table=document.createElement("table");table.className="data-table";table.style.minWidth="680px";table.style.width="100%";
+        const thead=document.createElement("thead"),headRow=document.createElement("tr");
+        ["Expense Category",...months.slice().reverse().map(m=>m.label),"Total"].forEach((v,i)=>{
+          const th=document.createElement("th");th.textContent=v;if(i>0)th.style.textAlign="right";headRow.appendChild(th);
+        });thead.appendChild(headRow);table.appendChild(thead);
+        const tbody=document.createElement("tbody"),names=Object.keys(categoryTotals).sort((a,b)=>a.localeCompare(b));
+        names.forEach(name=>{
+          const tr=document.createElement("tr"),first=document.createElement("td");first.textContent=name;tr.appendChild(first);
+          let total=0;
+          months.slice().reverse().forEach(m=>{
+            const amount=categoryTotals[name][m.key]||0;total+=amount;
+            const td=document.createElement("td");td.textContent=amount?formatCurrency(amount):"—";td.className="td-num tabular-nums";td.style.textAlign="right";tr.appendChild(td);
+          });
+          const td=document.createElement("td");td.textContent=formatCurrency(total);td.className="td-num tabular-nums";td.style.textAlign="right";td.style.fontWeight="800";tr.appendChild(td);tbody.appendChild(tr);
+        });
+        if(!names.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=months.length+2;td.textContent="No category-wise expenses found.";td.style.textAlign="center";tr.appendChild(td);tbody.appendChild(tr);}
+        table.appendChild(tbody);categoryHost.appendChild(table);
       }
 
       function renderReports() {
