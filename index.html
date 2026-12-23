@@ -2788,29 +2788,22 @@
             <div class="table-top-actions">
               <div>
                 <div class="table-heading">Expense Tracker &amp; Net Profit</div>
-                <div class="table-meta-text">Electric bike rent is auto-calculated on active workdays from daily earnings: below ₹350 = ₹197, ₹350–₹999.99 = ₹172, ₹1,000+ = ₹152. Off days are not charged. Net profit = earnings − expenses.</div>
+                <div class="table-meta-text">Log your expenses manually. Net profit = earnings − expenses.</div>
               </div>
             </div>
             <div class="kpi-grid" style="margin:0 0 1rem;">
               <div class="kpi-card"><div class="kpi-title">Gross Earnings</div><div class="kpi-value tabular-nums" id="expense-gross-income">₹0</div></div>
               <div class="kpi-card"><div class="kpi-title">Total Expenses</div><div class="kpi-value tabular-nums" id="expense-total-cost">₹0</div></div>
               <div class="kpi-card"><div class="kpi-title">Net Profit</div><div class="kpi-value tabular-nums" id="expense-net-profit">₹0</div><div class="kpi-subtext">After logged expenses</div></div>
-              <div class="kpi-card"><div class="kpi-title">Total Orders</div><div class="kpi-value tabular-nums" id="orders-total">0</div></div>
-              <div class="kpi-card"><div class="kpi-title">Average / Order</div><div class="kpi-value tabular-nums" id="orders-average">₹0</div></div>
             </div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.75rem;margin:0 0 1rem;">
-              <form id="daily-orders-form" style="display:flex;gap:.5rem;align-items:end;flex-wrap:wrap;padding:1rem;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;">
-                <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);flex:1;">Orders completed<input id="daily-orders-date" class="text-input" type="date" required /></label>
-                <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);flex:1;">Order count<input id="daily-orders-count" class="text-input" type="number" min="0" step="1" placeholder="e.g. 18" required /></label>
-                <button class="btn btn-primary" type="submit">Save Orders</button>
-              </form>
               <div style="padding:1rem;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;">
                 <label style="display:grid;gap:.45rem;font-size:.8rem;color:var(--text-secondary);">Monthly Savings Goal (₹)<input id="savings-goal-input" class="text-input" type="number" min="0" step="100" placeholder="e.g. 5000" /></label>
                 <div style="height:7px;background:var(--border-subtle);border-radius:99px;overflow:hidden;margin-top:.7rem;"><div id="savings-progress-bar" style="height:100%;width:0%;background:var(--green-pos);"></div></div>
                 <div id="savings-progress-text" class="table-meta-text" style="margin-top:.4rem;">Set a savings goal to track your progress.</div>
               </div>
             </div>
-            <div id="daily-log-reminder" class="table-meta-text" role="status" style="margin:0 0 1rem;padding:.7rem .9rem;border:1px solid var(--border-subtle);border-radius:10px;">Daily reminder: log today's Zomato earnings and completed orders.</div>
+            <div id="daily-log-reminder" class="table-meta-text" role="status" style="margin:0 0 1rem;padding:.7rem .9rem;border:1px solid var(--border-subtle);border-radius:10px;">Daily reminder: log today's Zomato earnings.</div>
             <form id="expense-entry-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.65rem;align-items:end;padding:1rem;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;">
               <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Date<input id="expense-date" class="text-input" type="date" required /></label>
               <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Category<select id="expense-category" class="select-input"><option>Food &amp; Water</option><option>Bike Maintenance</option><option>Mobile Recharge</option><option>Parking / Toll</option><option>Other</option></select></label>
@@ -3107,14 +3100,14 @@
               </div>
               <div id="screenshot-ocr-status" class="form-help" aria-live="polite">Ready. Use a screenshot from the Day tab only. Total earnings include incentives.</div>
               <div id="screenshot-import-preview" style="display:none;margin-top:1rem;padding:1rem;border:1px solid rgba(214,181,109,.28);border-radius:12px;background:rgba(5,12,20,.38);">
-                <div id="screenshot-daily-fields"><div class="form-group"><label for="screenshot-import-date">Date (check the year)</label><input type="date" id="screenshot-import-date" /></div><div class="form-group"><label for="screenshot-import-amount">Total earning (₹)</label><input type="number" id="screenshot-import-amount" min="0" step="0.01" /></div><div class="form-group"><label for="screenshot-import-orders">Completed orders</label><input type="number" id="screenshot-import-orders" min="0" step="1" placeholder="OCR will detect if visible" /></div></div><div id="screenshot-weekly-fields" style="display:none;"><p class="form-help">The weekly total will not be imported. Enter the 7 daily amounts below. You can paste all 7 amounts at once (e.g. 916, 2321, 1727, 205, 0, 342, 37).</p><div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0"><input id="screenshot-weekly-paste" type="text" placeholder="7 amounts comma separated" style="flex:1;min-width:220px"><button type="button" id="screenshot-weekly-fill" class="btn btn-secondary btn-sm">Fill 7 days</button></div><div id="screenshot-weekly-rows"></div></div>
+                <div id="screenshot-daily-fields"><div class="form-group"><label for="screenshot-import-date">Date (check the year)</label><input type="date" id="screenshot-import-date" /></div><div class="form-group"><label for="screenshot-import-amount">Total earning (₹)</label><input type="number" id="screenshot-import-amount" min="0" step="0.01" /></div></div><div id="screenshot-weekly-fields" style="display:none;"><p class="form-help">The weekly total will not be imported. Enter the 7 daily amounts below. You can paste all 7 amounts at once (e.g. 916, 2321, 1727, 205, 0, 342, 37).</p><div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0"><input id="screenshot-weekly-paste" type="text" placeholder="7 amounts comma separated" style="flex:1;min-width:220px"><button type="button" id="screenshot-weekly-fill" class="btn btn-secondary btn-sm">Fill 7 days</button></div><div id="screenshot-weekly-rows"></div></div>
                 <p id="screenshot-import-duplicate" class="form-help" style="margin:.5rem 0 1rem;"></p>
                 <div style="display:flex;gap:.65rem;flex-wrap:wrap;">
                   <button type="button" id="screenshot-import-confirm" class="btn btn-primary btn-sm">✓ Confirm Import</button>
                   <button type="button" id="screenshot-import-cancel" class="btn btn-secondary btn-sm">Cancel</button>
                 </div>
               </div>
-              <p class="form-help" style="margin-top:1rem;">Duplicate protection: repeated entries with the same date and amount are skipped. If a different amount already exists for that date, you will be asked to confirm before it is overwritten. Total Earnings and detected completed order count are imported. Verify OCR values before confirming. OCR runs in your browser; screenshots are not uploaded to the server. Internet access is required for OCR.</p>
+              <p class="form-help" style="margin-top:1rem;">Duplicate protection: repeated entries with the same date and amount are skipped. If a different amount already exists for that date, you will be asked to confirm before it is overwritten. Total Earnings are imported. Verify OCR values before confirming. OCR runs in your browser; screenshots are not uploaded to the server. Internet access is required for OCR.</p>
             </div>
 
             <div class="report-card" style="border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.04);">
@@ -3776,10 +3769,6 @@
           const button = e.target.closest("button[data-expense-id]");
           if (button) deleteExpense(button.dataset.expenseId);
         });
-        const ordersDate = document.getElementById("daily-orders-date");
-        const todayForOrders = new Date();
-        ordersDate.value = todayForOrders.getFullYear() + "-" + String(todayForOrders.getMonth() + 1).padStart(2, "0") + "-" + String(todayForOrders.getDate()).padStart(2, "0");
-        document.getElementById("daily-orders-form").addEventListener("submit", saveDailyOrders);
         document.getElementById("savings-goal-input").addEventListener("change", (e) => {
           AppState.monthData.savingsGoal = Math.max(0, Number(e.target.value) || 0);
           saveMonthData(AppState.currentYear, AppState.currentMonth);
@@ -4283,36 +4272,11 @@
       }
 
       // --- EXPENSE TRACKER ---
-      function getElectricBikeRent(earning) {
-        const amount = Number(earning) || 0;
-        if (amount < 350) return 197;
-        if (amount < 1000) return 172;
-        return 152;
-      }
-
       function renderExpenseTracker(calcData) {
         const manualExpenses = Array.isArray(AppState.monthData.expenses) ? AppState.monthData.expenses : [];
-        // Charge daily rent only on active workdays; future and Off days are not charged.
-        const bikeRentExpenses = calcData.rows
-          .filter(row => row.total > 0 || row.shift1 !== "Off" || row.shift2 !== "Off" || row.shift3 !== "Off")
-          .map(row => {
-            const dateObj = new Date(AppState.currentYear, AppState.currentMonth, row.dayNum);
-            const date = dateObj.getFullYear() + "-" + String(dateObj.getMonth() + 1).padStart(2, "0") + "-" + String(dateObj.getDate()).padStart(2, "0");
-            return {
-              id: "auto-bike-rent-" + date,
-              date,
-              category: "Electric Bike Daily Rent",
-              note: "Auto · slab based on daily earning (" + formatCurrency(row.total) + ")",
-              amount: getElectricBikeRent(row.total),
-              isAutomatic: true
-            };
-          });
-        const expenses = manualExpenses.concat(bikeRentExpenses);
+        const expenses = manualExpenses;
         const totalExpenses = expenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
         const netProfit = calcData.grandTotalActual - totalExpenses;
-        const totalOrders = calcData.rows.reduce((sum, row) => sum + (Number(row.orders) || 0), 0);
-        document.getElementById("orders-total").textContent = totalOrders.toLocaleString("en-IN");
-        document.getElementById("orders-average").textContent = formatCurrency(totalOrders > 0 ? calcData.grandTotalActual / totalOrders : 0);
         const savingsGoal = Math.max(0, Number(AppState.monthData.savingsGoal) || 0);
         const savingsPct = savingsGoal > 0 ? Math.max(0, Math.min(100, (netProfit / savingsGoal) * 100)) : 0;
         document.getElementById("savings-goal-input").value = savingsGoal || "";
@@ -4373,26 +4337,6 @@
           row.appendChild(actionCell);
           list.appendChild(row);
         });
-      }
-
-      function saveDailyOrders(event) {
-        event.preventDefault();
-        const date = document.getElementById("daily-orders-date").value;
-        const count = Number(document.getElementById("daily-orders-count").value);
-        if (!date || !Number.isInteger(count) || count < 0) {
-          showToast("Enter a valid date and whole order count.", "error");
-          return;
-        }
-        const [year, month, day] = date.split("-").map(Number);
-        if (year !== AppState.currentYear || month - 1 !== AppState.currentMonth) {
-          showToast("Choose a date in the currently selected month.", "error");
-          return;
-        }
-        if (!AppState.monthData.days[day]) AppState.monthData.days[day] = { shift1: "Off", shift2: "Off", shift3: "Off", zomato: 0 };
-        AppState.monthData.days[day].orders = count;
-        saveMonthData(AppState.currentYear, AppState.currentMonth);
-        renderAll();
-        showToast("Daily order count saved.");
       }
 
       function addExpense(event) {
@@ -5216,8 +5160,7 @@
         let date="";
         if(m){const mi=months.indexOf(m[2].slice(0,3).toLowerCase());if(mi>=0)date=String(new Date().getFullYear())+"-"+String(mi+1).padStart(2,"0")+"-"+String(Number(m[1])).padStart(2,"0");}
         const am=[...normalized.matchAll(/[₹Rs.]*\s*([0-9]{1,7}\.[0-9]{1,2})/gi)];
-        const orderMatch=normalized.match(/(?:completed\s+)?orders?\s*[:：-]?\s*(\d{1,4})\b/i)||normalized.match(/\b(\d{1,4})\s+(?:completed\s+)?orders?\b/i);
-         return {date,amount:am.length?Number(am[0][1]):NaN,orders:orderMatch?Number(orderMatch[1]):null,dateFound:!!date,amountFound:!!am.length,ordersFound:!!orderMatch};
+        return {date,amount:am.length?Number(am[0][1]):NaN,dateFound:!!date,amountFound:!!am.length};
       }
       function parseZomatoWeeklyScreenshot(text,words,height,width) {
         const raw=String(text||"").replace(/\s+/g," ");
@@ -5334,9 +5277,8 @@
               const daily=parseZomatoDailyScreenshotText(result.data.text);
               document.getElementById("screenshot-import-date").value=daily.date||"";
               document.getElementById("screenshot-import-amount").value=daily.amountFound?daily.amount.toFixed(2):"";
-               document.getElementById("screenshot-import-orders").value=daily.ordersFound?String(daily.orders):"";
-              pendingZomatoScreenshotImport={type:"day",ordersFound:daily.ordersFound};
-              status.textContent=daily.dateFound&&daily.amountFound?(daily.ordersFound?"Daily OCR complete. Verify earnings and order count.":"Earnings detected; order count not found. Enter it if visible in screenshot."):"Enter the date and amount manually.";
+              pendingZomatoScreenshotImport={type:"day"};
+              status.textContent=daily.dateFound&&daily.amountFound?"Daily OCR complete. Verify earnings.":"Enter the date and amount manually.";
               updateZomatoScreenshotDuplicateHint();
             }
             preview.style.display="block";btn.disabled=false;
@@ -5372,16 +5314,16 @@
         if(!pendingZomatoScreenshotImport)return;
         const rows=pendingZomatoScreenshotImport.type==="week"
           ? [...document.querySelectorAll("#screenshot-weekly-rows input[data-week-date]")].map((d,i)=>{const raw=document.querySelector('#screenshot-weekly-rows input[data-week-amount="'+i+'"]').value.trim();return {date:d.value,amount:raw===""?NaN:Number(raw)};})
-          : [{date:document.getElementById("screenshot-import-date").value,amount:Number(document.getElementById("screenshot-import-amount").value),orders:document.getElementById("screenshot-import-orders").value.trim()===""?null:Number(document.getElementById("screenshot-import-orders").value)}];
-        if(!rows.length||rows.some(r=>!r.date||!Number.isFinite(r.amount)||r.amount<0||(r.orders!==null&&(!Number.isInteger(r.orders)||r.orders<0)))){showToast("Enter valid dates, amounts and whole order counts.","error");return;}
+          : [{date:document.getElementById("screenshot-import-date").value,amount:Number(document.getElementById("screenshot-import-amount").value)}];
+        if(!rows.length||rows.some(r=>!r.date||!Number.isFinite(r.amount)||r.amount<0)){showToast("Enter valid dates, amounts and whole order counts.","error");return;}
         const seen=new Set();for(const r of rows){if(seen.has(r.date)){showToast("Duplicate date row found.","error");return;}seen.add(r.date);const[y,m,d]=r.date.split("-").map(Number);if(y<2024||y>2030||m<1||m>12||d<1||d>getDaysInMonth(y,m-1)){showToast("Select a valid date.","error");return;}}
         const changes=[],dups=[];
-        rows.forEach(r=>{const[y,m,d]=r.date.split("-").map(Number);let md;try{md=JSON.parse(localStorage.getItem(getMonthStorageKey(y,m-1))||'{"days":{}}');}catch(e){md={days:{}};}const old=Number(md?.days?.[d]?.zomato||0),oldOrders=md?.days?.[d]?.orders;const sameEarning=old===r.amount&&old>0;const sameOrders=r.orders===null||Number(oldOrders||0)===r.orders;if(sameEarning&&sameOrders)dups.push(r);else changes.push({...r,y,m:m-1,d,old});});
+        rows.forEach(r=>{const[y,m,d]=r.date.split("-").map(Number);let md;try{md=JSON.parse(localStorage.getItem(getMonthStorageKey(y,m-1))||'{"days":{}}');}catch(e){md={days:{}};}const old=Number(md?.days?.[d]?.zomato||0);const sameEarning=old===r.amount&&old>0;if(sameEarning)dups.push(r);else changes.push({...r,y,m:m-1,d,old});});
         if(!changes.length){showToast("All entries already exist. Duplicates were skipped.");resetZomatoScreenshotImport();return;}
-        const apply=()=>{const affected=new Set();changes.forEach(r=>{const key=getMonthStorageKey(r.y,r.m);let md=(r.y===AppState.currentYear&&r.m===AppState.currentMonth)?AppState.monthData:JSON.parse(localStorage.getItem(key)||'{"days":{}}');md.days=md.days||{};if(!md.days[r.d])md.days[r.d]={shift1:"Off",shift2:"Off",shift3:"Off",zomato:0};md.days[r.d].zomato=r.amount;if(r.orders!==null)md.days[r.d].orders=r.orders;if(md!==AppState.monthData){if(!md.monthlyTarget)md.monthlyTarget=AppState.settings.defaultMonthlyTarget;localStorage.setItem(key,JSON.stringify(md));}affected.add(r.y+"-"+r.m);});
+        const apply=()=>{const affected=new Set();changes.forEach(r=>{const key=getMonthStorageKey(r.y,r.m);let md=(r.y===AppState.currentYear&&r.m===AppState.currentMonth)?AppState.monthData:JSON.parse(localStorage.getItem(key)||'{"days":{}}');md.days=md.days||{};if(!md.days[r.d])md.days[r.d]={shift1:"Off",shift2:"Off",shift3:"Off",zomato:0};md.days[r.d].zomato=r.amount;if(md!==AppState.monthData){if(!md.monthlyTarget)md.monthlyTarget=AppState.settings.defaultMonthlyTarget;localStorage.setItem(key,JSON.stringify(md));}affected.add(r.y+"-"+r.m);});
           if(affected.has(AppState.currentYear+"-"+AppState.currentMonth)){saveMonthData(AppState.currentYear,AppState.currentMonth);renderAll();}
           affected.forEach(k=>{const[y,m]=k.split("-").map(Number);if(!(y===AppState.currentYear&&m===AppState.currentMonth))pushMonthDataToServer(y,m);});
-          showToast("Imported "+changes.length+" daily entries and order counts; "+dups.length+" duplicate(s) skipped.");resetZomatoScreenshotImport();};
+          showToast("Imported "+changes.length+" daily entries; "+dups.length+" duplicate(s) skipped.");resetZomatoScreenshotImport();};
         const overwrite=changes.filter(r=>r.old>0);if(overwrite.length)showConfirmModal("Replace Existing Earnings?",overwrite.length+" date(s) already have entries. Replace them?",apply);else apply();
       }
 
