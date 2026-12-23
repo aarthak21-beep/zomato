@@ -5517,7 +5517,7 @@
               document.getElementById("screenshot-import-date").value=daily.date||"";
               document.getElementById("screenshot-import-amount").value=daily.amountFound?daily.amount.toFixed(2):"";
               pendingZomatoScreenshotImport={type:"day"};
-              status.textContent=daily.dateFound&&daily.amountFound?"Daily OCR complete. Verify earnings.":"Enter the date and amount manually.";
+              status.textContent=daily.dateFound&&daily.amountFound?"Order Earning detected. Verify the amount; tips, incentives and other totals are ignored.":"Order Earning label/value not detected. Enter the Order Earning amount manually.";
               updateZomatoScreenshotDuplicateHint();
             }
             preview.style.display="block";btn.disabled=false;
