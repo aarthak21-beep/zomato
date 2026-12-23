@@ -2959,6 +2959,18 @@
             </div>
           </div>
 
+          <section class="report-card" id="all-expenses-monthly-report" style="margin-bottom:1.25rem;">
+            <h4>All Expenses · Month Wise</h4>
+            <div class="table-wrap" style="overflow-x:auto;">
+              <table class="data-table" style="min-width:680px;width:100%;">
+                <thead><tr><th>Month</th><th style="text-align:right">Work</th><th style="text-align:right">Household</th><th style="text-align:right">Money Given</th><th style="text-align:right">Bike Rent</th><th style="text-align:right">Total Expenses</th></tr></thead>
+                <tbody id="all-expenses-monthly-body"><tr><td colspan="6" style="text-align:center">Loading…</td></tr></tbody>
+                <tfoot id="all-expenses-monthly-foot"></tfoot>
+              </table>
+            </div>
+            <p class="form-help" style="margin-top:.6rem;">सर्व saved months मधील खर्च. Bike Rent मध्ये 25-12-2027 पासूनचे पूर्ण झालेले दिवस समाविष्ट आहेत.</p>
+          </section>
+
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;">
             <!-- Report 1: Monthly Earning Report -->
             <div class="report-card">
@@ -5462,6 +5474,69 @@
         const reminder=document.getElementById("mx-daily-reminder");
         const todayEntry=AppState.monthData.days[today.getDate()];
         reminder.textContent=currentMonth&&!(Number(todayEntry?.zomato)>0)?"🔔 Daily Entry Reminder: आजची Zomato Order Earning अजून नोंदवलेली नाही. दिवस संपण्यापूर्वी entry करा.":"✓ Daily Entry Reminder: आजची entry पूर्ण आहे किंवा निवडलेला महिना current नाही.";
+      }
+
+      function renderAllExpensesMonthlyReport() {
+        const body=document.getElementById("all-expenses-monthly-body");
+        const foot=document.getElementById("all-expenses-monthly-foot");
+        if(!body||!foot)return;
+        const months=[];
+        const now=new Date();
+        const todayKey=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+        const keys=[];
+        for(let i=0;i<localStorage.length;i++){
+          const key=localStorage.key(i);
+          const match=key&&key.match(/^zomato_data_(\\d{4})_(\\d{1,2})$/);
+          if(match)keys.push({key,year:Number(match[1]),month:Number(match[2])});
+        }
+        keys.sort((a,b)=>b.year-a.year||b.month-a.month);
+        let totals={work:0,household:0,given:0,bike:0,all:0};
+        keys.forEach(({key,year,month})=>{
+          let data={};try{data=JSON.parse(localStorage.getItem(key)||"{}");}catch(_){return;}
+          const work=(Array.isArray(data.expenses)?data.expenses:[]).reduce((n,x)=>n+(Number(x.amount)||0),0);
+          let household=0,given=0;
+          (Array.isArray(data.personalExpenses)?data.personalExpenses:[]).forEach(x=>{
+            const amount=Number(x.amount)||0;
+            if(x.person||x.category==="Money Given"||x.type==="given"||x.type==="lent")given+=amount;
+            else household+=amount;
+          });
+          const lastDay=new Date(year,month+1,0).getDate();
+          let bike=0;
+          for(let day=1;day<=lastDay;day++){
+            const date=year+"-"+String(month+1).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+            if(date<"2027-12-25"||date>todayKey)continue;
+            const earning=Number(data.days?.[day]?.zomato)||0;
+            bike+=getElectricBikeRent(earning);
+          }
+          const all=work+household+given+bike;
+          if(work||household||given||bike){
+            months.push({label:MONTH_NAMES[month]+" "+year,work,household,given,bike,all});
+            totals.work+=work;totals.household+=household;totals.given+=given;totals.bike+=bike;totals.all+=all;
+          }
+        });
+        body.innerHTML="";
+        if(!months.length){
+          body.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No saved expense records found.</td></tr>';
+        }else{
+          months.forEach(m=>{
+            const tr=document.createElement("tr");
+            [m.label,m.work,m.household,m.given,m.bike,m.all].forEach((v,i)=>{
+              const td=document.createElement("td");
+              td.textContent=i===0?v:formatCurrency(v);
+              if(i>0){td.className="td-num tabular-nums";td.style.textAlign="right";}
+              if(i===5)td.style.fontWeight="800";
+              tr.appendChild(td);
+            });
+            body.appendChild(tr);
+          });
+        }
+        foot.innerHTML="";
+        const tr=document.createElement("tr");
+        ["Grand Total",totals.work,totals.household,totals.given,totals.bike,totals.all].forEach((v,i)=>{
+          const td=document.createElement("td");td.textContent=i===0?v:formatCurrency(v);
+          td.style.fontWeight="800";if(i>0){td.className="td-num tabular-nums";td.style.textAlign="right";}tr.appendChild(td);
+        });
+        foot.appendChild(tr);
       }
 
       function renderReports() {
