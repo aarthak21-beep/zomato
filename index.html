@@ -4575,70 +4575,19 @@
         document.getElementById("insight-streak-note").textContent = streak > 0 ? "Current consecutive earning days" : "Log earnings daily to start a streak.";
       }
 
-      // --- DASHBOARD WIDGET VISIBILITY (per-device preference; never deletes data) ---
+      // --- DASHBOARD VISIBILITY CONTROLS REMOVED ---
       function initDashboardWidgetControls() {
         const view = document.getElementById("view-tracker");
-        if (!view || document.getElementById("dashboard-widget-manager")) return;
-        const widgets = [
-          ...view.querySelectorAll(":scope > .kpi-grid > .kpi-card"),
-          ...view.querySelectorAll("#motix-insights > article"),
-          ...view.querySelectorAll(".charts-row > .chart-card"),
-          ...view.querySelectorAll(".earning-calendar-card"),
-          ...view.querySelectorAll("#expense-tracker-card")
-        ];
-        widgets.forEach((el, i) => {
-          el.dataset.dashboardWidget = "widget-" + i;
-          const title = el.querySelector(".kpi-title, .chart-title, .table-heading");
-          el.dataset.dashboardLabel = (title?.textContent || ("Dashboard section " + (i + 1))).trim().replace(/\\s+/g, " ");
+        if (!view) return;
+        const panel = document.getElementById("dashboard-widget-manager");
+        if (panel) panel.remove();
+        view.querySelectorAll(".dashboard-hide-btn").forEach(btn => btn.remove());
+        view.querySelectorAll("[data-dashboard-widget]").forEach(el => {
+          el.style.display = "";
+          delete el.dataset.dashboardWidget;
+          delete el.dataset.dashboardLabel;
         });
-        const panel = document.createElement("section");
-        panel.id = "dashboard-widget-manager";
-        panel.style.cssText = "margin:0 0 1rem;padding:1rem;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;";
-        panel.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap"><div><strong>Customize Dashboard</strong><div class="table-meta-text">Hide sections you do not need. Your data will not be deleted.</div></div><button type="button" class="btn btn-secondary btn-sm" id="dashboard-widget-toggle">Hide options</button></div><div id="dashboard-widget-options" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.6rem;margin-top:.8rem"></div>';
-        const firstGrid = view.querySelector(".kpi-grid");
-        if (firstGrid) view.insertBefore(panel, firstGrid);
-        const options = panel.querySelector("#dashboard-widget-options");
-        const saved = (() => { try { return JSON.parse(localStorage.getItem("motix_dashboard_hidden_widgets") || "[]"); } catch (_) { return []; } })();
-        widgets.forEach(el => {
-          const key = el.dataset.dashboardWidget;
-          const label = document.createElement("label");
-          label.style.cssText = "display:flex;align-items:center;gap:.55rem;padding:.45rem .55rem;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:8px;font-size:.8rem;";
-          const input = document.createElement("input");
-          input.type = "checkbox";
-          input.checked = !saved.includes(key);
-          input.addEventListener("change", () => {
-            const hidden = new Set(JSON.parse(localStorage.getItem("motix_dashboard_hidden_widgets") || "[]"));
-            if (input.checked) hidden.delete(key); else hidden.add(key);
-            localStorage.setItem("motix_dashboard_hidden_widgets", JSON.stringify([...hidden]));
-            el.style.display = input.checked ? "" : "none";
-          });
-          label.append(input, document.createTextNode(el.dataset.dashboardLabel));
-          options.appendChild(label);
-          // Put a Hide control directly on each dashboard card/section.
-          if (!el.querySelector(":scope > .dashboard-hide-btn")) {
-            el.style.position = el.style.position || "relative";
-            const hideBtn = document.createElement("button");
-            hideBtn.type = "button";
-            hideBtn.className = "btn btn-secondary btn-sm dashboard-hide-btn";
-            hideBtn.textContent = "Hide";
-            hideBtn.title = "Hide this box from Dashboard (data is kept)";
-            hideBtn.style.cssText = "position:absolute;top:.45rem;right:.45rem;z-index:2;padding:.2rem .5rem;font-size:.7rem;";
-            hideBtn.addEventListener("click", () => {
-              const hidden = new Set(JSON.parse(localStorage.getItem("motix_dashboard_hidden_widgets") || "[]"));
-              hidden.add(key);
-              localStorage.setItem("motix_dashboard_hidden_widgets", JSON.stringify([...hidden]));
-              el.style.display = "none";
-              input.checked = false;
-            });
-            el.appendChild(hideBtn);
-          }
-          if (saved.includes(key)) el.style.display = "none";
-        });
-        panel.querySelector("#dashboard-widget-toggle").addEventListener("click", () => {
-          const open = options.style.display !== "none";
-          options.style.display = open ? "none" : "grid";
-          panel.querySelector("#dashboard-widget-toggle").textContent = open ? "Show options" : "Hide options";
-        });
+        try { localStorage.removeItem("motix_dashboard_hidden_widgets"); } catch (_) {}
       }
 
       // --- RENDER ALL COMPONENTS ---
