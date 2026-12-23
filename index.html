@@ -3105,6 +3105,10 @@
             <span class="form-help" id="mx-month-lock-status">Month editing is currently enabled.</span>
           </div>
           <p class="form-help">Milestone alerts: ₹500, ₹1,000 आणि ₹1,500 daily earning thresholds cross झाल्यावर notification दिसेल. Calendar मधील दिवसावर click करून note add/edit करा.</p>
+          <div style="margin-top:1rem;">
+            <h4 style="margin-bottom:.5rem;">Yearly Month-by-Month Earnings</h4>
+            <div id="mx-year-breakdown" class="table-wrap"></div>
+          </div>
         </section>
 
         <!-- ================= SETTINGS & BACKUP VIEW ================= -->
@@ -3793,15 +3797,20 @@
         const dpn=document.getElementById("mx-daily-profit-note");
         if(dpn) dpn.textContent=formatCurrency(dailyEarn)+" income − "+formatCurrency(dailyRent+dailyManual)+" costs · day "+day;
         let yearTotal=0,yearExpenses=0,monthsFound=0;
+        const monthTotals=[];
         for(let mm=0;mm<12;mm++){
           let md={days:{},expenses:[]};
           try{md=JSON.parse(localStorage.getItem(getMonthStorageKey(y,mm))||"null")||md;}catch(e){}
           if(y===AppState.currentYear&&mm===AppState.currentMonth)md=AppState.monthData;
+          let monthTotal=0;
           if(Object.keys(md.days||{}).length||Number(md.monthlyTarget)>0)monthsFound++;
-          Object.values(md.days||{}).forEach(d=>yearTotal+=Number(d?.zomato)||0);
+          Object.values(md.days||{}).forEach(d=>{const value=Number(d?.zomato)||0;monthTotal+=value;yearExpenses+=getElectricBikeRent(value);});
+          yearTotal+=monthTotal;
           (md.expenses||[]).forEach(e=>yearExpenses+=Number(e.amount)||0);
-          Object.values(md.days||{}).forEach(d=>yearExpenses+=getElectricBikeRent(Number(d?.zomato)||0));
+          monthTotals.push({name:MONTH_NAMES[mm],total:monthTotal});
         }
+        const breakdown=document.getElementById("mx-year-breakdown");
+        if(breakdown)breakdown.innerHTML='<table style="width:100%;border-collapse:collapse"><tbody>'+monthTotals.map(item=>'<tr><td style="padding:.35rem;border-bottom:1px solid var(--border-subtle)">'+item.name+'</td><td style="padding:.35rem;text-align:right;border-bottom:1px solid var(--border-subtle);font-family:var(--font-mono)">'+formatCurrency(item.total)+'</td></tr>').join("")+'<tr><th style="padding:.45rem;text-align:left">Year Total</th><th style="padding:.45rem;text-align:right;font-family:var(--font-mono)">'+formatCurrency(yearTotal)+'</th></tr></tbody></table>';
         const yt=document.getElementById("mx-year-total"),yn=document.getElementById("mx-year-note");
         if(yt)yt.textContent=formatCurrency(yearTotal);
         if(yn)yn.textContent=y+" · "+monthsFound+" months with records · estimated recorded expenses "+formatCurrency(yearExpenses);
