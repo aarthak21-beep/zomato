@@ -4614,6 +4614,24 @@
           });
           label.append(input, document.createTextNode(el.dataset.dashboardLabel));
           options.appendChild(label);
+          // Put a Hide control directly on each dashboard card/section.
+          if (!el.querySelector(":scope > .dashboard-hide-btn")) {
+            el.style.position = el.style.position || "relative";
+            const hideBtn = document.createElement("button");
+            hideBtn.type = "button";
+            hideBtn.className = "btn btn-secondary btn-sm dashboard-hide-btn";
+            hideBtn.textContent = "Hide";
+            hideBtn.title = "Hide this box from Dashboard (data is kept)";
+            hideBtn.style.cssText = "position:absolute;top:.45rem;right:.45rem;z-index:2;padding:.2rem .5rem;font-size:.7rem;";
+            hideBtn.addEventListener("click", () => {
+              const hidden = new Set(JSON.parse(localStorage.getItem("motix_dashboard_hidden_widgets") || "[]"));
+              hidden.add(key);
+              localStorage.setItem("motix_dashboard_hidden_widgets", JSON.stringify([...hidden]));
+              el.style.display = "none";
+              input.checked = false;
+            });
+            el.appendChild(hideBtn);
+          }
           if (saved.includes(key)) el.style.display = "none";
         });
         panel.querySelector("#dashboard-widget-toggle").addEventListener("click", () => {
