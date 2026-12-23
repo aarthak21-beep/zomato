@@ -5221,7 +5221,7 @@
         document.getElementById("mx-best-day").textContent=best?best.dayOfWeek+" · "+best.dayNum:"—";
         document.getElementById("mx-best-day-note").textContent=best?formatCurrency(best.total)+" earned":"No earnings recorded yet";
         const manual=Array.isArray(AppState.monthData.expenses)?AppState.monthData.expenses:[];
-        const rent=rows.reduce((n,r)=>n+getElectricBikeRent(r.total),0);
+        const rent=rows.filter(r=>r.dayNum<=elapsed).reduce((n,r)=>n+getElectricBikeRent(r.total),0);
         const expenseTotal=manual.reduce((n,e)=>n+(Number(e.amount)||0),0)+rent;
         const expensePct=earned>0?expenseTotal/earned*100:0;
         const alert=document.getElementById("mx-expense-alert");
@@ -5229,7 +5229,7 @@
         alert.style.color=expensePct>=50?"var(--red-neg)":expensePct>=30?"var(--amber-warn)":"var(--green-pos)";
         document.getElementById("mx-expense-note").textContent=earned>0?(formatCurrency(expenseTotal)+" expenses · "+(expensePct>=50?"High expense ratio":expensePct>=30?"Watch your expenses":"Within 30% of earnings")):"Add earnings to calculate expense ratio";
         let prev={days:{}},prevTotal=0;
-        try{prev=JSON.parse(localStorage.getItem(getMonthStorageKey(AppState.currentYear,AppState.currentMonth-1))||'{"days":{}}');}catch(e){}
+        const prevDate=new Date(AppState.currentYear,AppState.currentMonth-1,1); try{prev=JSON.parse(localStorage.getItem(getMonthStorageKey(prevDate.getFullYear(),prevDate.getMonth()))||'{"days":{}}');}catch(e){}
         Object.values(prev.days||{}).forEach(d=>prevTotal+=Number(d?.zomato)||0);
         const delta=earned-prevTotal, pct=prevTotal>0?delta/prevTotal*100:null;
         document.getElementById("mx-month-compare").textContent=prevTotal>0?((delta>=0?"+":"")+pct.toFixed(1)+"%"):"No prior data";
