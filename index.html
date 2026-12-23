@@ -3070,6 +3070,24 @@
             <div class="chart-header"><div><div class="chart-title">Previous Months Reports</div><div class="table-meta-text">All saved months · select View Report to open a month</div></div></div>
             <div class="report-history-wrap"><table class="report-history-table"><thead><tr><th>Month</th><th style="text-align:right">Total Earning</th><th style="text-align:right">Target</th><th style="text-align:right">Difference</th><th style="text-align:right">Active Days</th><th></th></tr></thead><tbody id="report-history-body"><tr><td colspan="6">No previous reports found.</td></tr></tbody></table></div>
           </div>
+
+          <!-- MotiX Advanced Performance Features -->
+          <section class="report-card" id="motix-advanced-report" style="margin-top:1.25rem;">
+            <h4>✨ MotiX Performance Center</h4>
+            <div class="kpi-grid" style="margin:.8rem 0;">
+              <div class="kpi-card"><div class="kpi-title">Weekly Performance</div><div class="kpi-value tabular-nums" id="mx-weekly-total">₹0</div><div class="kpi-subtext" id="mx-weekly-note">Week-by-week earnings</div></div>
+              <div class="kpi-card"><div class="kpi-title">Daily Target Predictor</div><div class="kpi-value tabular-nums" id="mx-predictor">₹0/day</div><div class="kpi-subtext" id="mx-predictor-note">Required daily average</div></div>
+              <div class="kpi-card"><div class="kpi-title">Best Earning Day</div><div class="kpi-value" id="mx-best-day">—</div><div class="kpi-subtext tabular-nums" id="mx-best-day-note">Highest logged earning</div></div>
+              <div class="kpi-card"><div class="kpi-title">Expense Alert</div><div class="kpi-value" id="mx-expense-alert">—</div><div class="kpi-subtext" id="mx-expense-note">Expense share of earnings</div></div>
+              <div class="kpi-card"><div class="kpi-title">Monthly Comparison</div><div class="kpi-value" id="mx-month-compare">—</div><div class="kpi-subtext tabular-nums" id="mx-month-compare-note">Compared with previous month</div></div>
+              <div class="kpi-card"><div class="kpi-title">Savings Goal Countdown</div><div class="kpi-value tabular-nums" id="mx-savings-countdown">—</div><div class="kpi-subtext" id="mx-savings-note">Savings pace</div></div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;">
+              <div class="table-meta-text" id="mx-daily-reminder">Daily entry reminder will appear here.</div>
+              <button type="button" class="btn btn-primary btn-sm" id="mx-pdf-report-btn">📄 Download / Print Monthly PDF</button>
+            </div>
+            <p class="form-help" style="margin-top:.55rem;">PDF तयार करण्यासाठी Print dialog मध्ये “Save as PDF” निवडा. सर्व गणना सध्याच्या saved entries वर आधारित आहेत.</p>
+          </section>
 </section>
 
         <!-- ================= SETTINGS & BACKUP VIEW ================= -->
@@ -3883,6 +3901,9 @@
         const todayForExpense = new Date();
         expenseDate.value = todayForExpense.getFullYear() + "-" + String(todayForExpense.getMonth() + 1).padStart(2, "0") + "-" + String(todayForExpense.getDate()).padStart(2, "0");
 
+        const pdfReportButton=document.getElementById("mx-pdf-report-btn");
+        if(pdfReportButton)pdfReportButton.addEventListener("click",()=>{renderReports();window.print();});
+        
         // Navigation Bar Tabs
         document.getElementById("nav-tracker-btn").addEventListener("click", (e) => {
           e.preventDefault();
@@ -5177,8 +5198,57 @@
       }
 
       // --- REPORTS ENGINE ---
+      // --- MOTIX ADVANCED REPORTS (read-only: existing month records remain untouched) ---
+      function renderMotixAdvancedReports(calcData) {
+        const rows=calcData.rows||[], today=new Date();
+        const currentMonth=today.getFullYear()===AppState.currentYear&&today.getMonth()===AppState.currentMonth;
+        const elapsed=currentMonth?Math.min(calcData.totalDays,today.getDate()):calcData.totalDays;
+        const completed=rows.filter(r=>r.dayNum<=elapsed);
+        const earned=completed.reduce((n,r)=>n+(Number(r.total)||0),0);
+        const remaining=Math.max(0,calcData.totalDays-elapsed);
+        const required=remaining>0?Math.max(0,(calcData.monthlyTarget-earned)/remaining):Math.max(0,calcData.monthlyTarget-earned);
+        const buckets=[0,0,0,0,0];
+        rows.forEach(r=>{if(r.dayNum<=elapsed)buckets[Math.min(4,Math.floor((r.dayNum-1)/7))]+=Number(r.total)||0;});
+        const activeWeeks=buckets.filter((v,i)=>((i*7+1)<=elapsed));
+        const best=completed.reduce((a,r)=>Number(r.total)>Number(a?.total||0)?r:a,null);
+        const weekTotal=activeWeeks.length?activeWeeks[activeWeeks.length-1]:0;
+        const weekIndex=Math.max(0,Math.ceil(elapsed/7));
+        const weekLabel=weekIndex?("Week "+weekIndex+" of "+Math.ceil(calcData.totalDays/7)):"No days elapsed";
+        document.getElementById("mx-weekly-total").textContent=formatCurrency(weekTotal);
+        document.getElementById("mx-weekly-note").textContent=weekLabel+" · "+activeWeeks.map((v,i)=>"W"+(i+1)+" "+formatCurrency(v)).join(" · ");
+        document.getElementById("mx-predictor").textContent=formatCurrency(required)+"/day";
+        document.getElementById("mx-predictor-note").textContent=remaining?formatCurrency(Math.max(0,calcData.monthlyTarget-earned))+" remaining over "+remaining+" days":"Month complete · target gap "+formatCurrency(Math.max(0,calcData.monthlyTarget-earned));
+        document.getElementById("mx-best-day").textContent=best?best.dayOfWeek+" · "+best.dayNum:"—";
+        document.getElementById("mx-best-day-note").textContent=best?formatCurrency(best.total)+" earned":"No earnings recorded yet";
+        const manual=Array.isArray(AppState.monthData.expenses)?AppState.monthData.expenses:[];
+        const rent=rows.reduce((n,r)=>n+getElectricBikeRent(r.total),0);
+        const expenseTotal=manual.reduce((n,e)=>n+(Number(e.amount)||0),0)+rent;
+        const expensePct=earned>0?expenseTotal/earned*100:0;
+        const alert=document.getElementById("mx-expense-alert");
+        alert.textContent=earned>0?expensePct.toFixed(0)+"%":"—";
+        alert.style.color=expensePct>=50?"var(--red-neg)":expensePct>=30?"var(--amber-warn)":"var(--green-pos)";
+        document.getElementById("mx-expense-note").textContent=earned>0?(formatCurrency(expenseTotal)+" expenses · "+(expensePct>=50?"High expense ratio":expensePct>=30?"Watch your expenses":"Within 30% of earnings")):"Add earnings to calculate expense ratio";
+        let prev={days:{}},prevTotal=0;
+        try{prev=JSON.parse(localStorage.getItem(getMonthStorageKey(AppState.currentYear,AppState.currentMonth-1))||'{"days":{}}');}catch(e){}
+        Object.values(prev.days||{}).forEach(d=>prevTotal+=Number(d?.zomato)||0);
+        const delta=earned-prevTotal, pct=prevTotal>0?delta/prevTotal*100:null;
+        document.getElementById("mx-month-compare").textContent=prevTotal>0?((delta>=0?"+":"")+pct.toFixed(1)+"%"):"No prior data";
+        document.getElementById("mx-month-compare").style.color=prevTotal>0?(delta>=0?"var(--green-pos)":"var(--red-neg)"):"var(--text-primary)";
+        document.getElementById("mx-month-compare-note").textContent="MTD "+formatCurrency(earned)+" vs previous month "+formatCurrency(prevTotal)+" (full month)";
+        const goal=Math.max(0,Number(AppState.monthData.savingsGoal)||0);
+        const entries=Array.isArray(AppState.monthData.savingsEntries)?AppState.monthData.savingsEntries:[];
+        const saved=entries.reduce((n,e)=>n+(Number(e.amount)||0),0),gap=Math.max(0,goal-saved);
+        const dailySave=remaining>0?gap/remaining:gap;
+        document.getElementById("mx-savings-countdown").textContent=goal>0?(gap===0?"Goal reached":formatCurrency(gap)):"No goal set";
+        document.getElementById("mx-savings-note").textContent=goal>0?(gap===0?"🎉 Monthly savings goal completed":formatCurrency(dailySave)+"/day needed for "+remaining+" remaining days"):(formatCurrency(saved)+" saved so far");
+        const reminder=document.getElementById("mx-daily-reminder");
+        const todayEntry=AppState.monthData.days[today.getDate()];
+        reminder.textContent=currentMonth&&!(Number(todayEntry?.zomato)>0)?"🔔 Daily Entry Reminder: आजची Zomato Order Earning अजून नोंदवलेली नाही. दिवस संपण्यापूर्वी entry करा.":"✓ Daily Entry Reminder: आजची entry पूर्ण आहे किंवा निवडलेला महिना current नाही.";
+      }
+
       function renderReports() {
         const calcData = calculateMonthRows();
+        renderMotixAdvancedReports(calcData);
         const { totalDays, monthlyTarget, dailyTarget, rows, grandTotalActual } = calcData;
 
         // 1. Monthly Summary
