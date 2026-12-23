@@ -2900,11 +2900,19 @@
               </table>
             </div>
             <div id="daily-log-reminder" class="table-meta-text" role="status" style="margin:0 0 1rem;padding:.7rem .9rem;border:1px solid var(--border-subtle);border-radius:10px;">Daily reminder: log today's Zomato earnings.</div>
+            <div class="kpi-grid" style="margin:0 0 1rem;">
+              <div class="kpi-card"><div class="kpi-title">Personal Expenses</div><div class="kpi-value tabular-nums" id="personal-expense-total">₹0</div></div>
+              <div class="kpi-card"><div class="kpi-title">Money Given</div><div class="kpi-value tabular-nums" id="personal-money-given">₹0</div></div>
+              <div class="kpi-card"><div class="kpi-title">To Receive Back</div><div class="kpi-value tabular-nums" id="personal-money-pending">₹0</div></div>
+            </div>
             <form id="expense-entry-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.65rem;align-items:end;padding:1rem;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;">
               <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Date<input id="expense-date" class="text-input" type="date" required /></label>
-              <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Category<select id="expense-category" class="select-input"><option>Food &amp; Water</option><option>Bike Maintenance</option><option>Mobile Recharge</option><option>Parking / Toll</option><option>Other</option></select></label>
+              <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Type<select id="expense-type" class="select-input"><option value="work">Work Expense</option><option value="household">Household Expense</option><option value="lent">Money Given (Recoverable)</option></select></label>
+              <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Category<select id="expense-category" class="select-input"><optgroup label="Work"><option>Food &amp; Water</option><option>Bike Maintenance</option><option>Mobile Recharge</option><option>Parking / Toll</option><option>Other</option></optgroup><optgroup label="Household"><option>Light Bill</option><option>Gas Bill</option><option>House Rent</option><option>Grocery</option><option>Mobile / Internet</option><option>Medical</option><option>Travel</option><option>Education</option><option>Other</option></optgroup><option>Money Given</option></select></label>
               <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Amount (₹)<input id="expense-amount" class="text-input" type="number" min="0.01" step="0.01" placeholder="e.g. 150" required /></label>
-              <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Note (optional)<input id="expense-note" class="text-input" type="text" maxlength="80" placeholder="e.g. petrol" /></label>
+              <label id="expense-person-wrap" style="display:none;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Person / Paid To<input id="expense-person" class="text-input" type="text" maxlength="60" placeholder="Name (if applicable)" /></label>
+              <label id="expense-returned-wrap" style="display:none;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Returned (₹)<input id="expense-returned" class="text-input" type="number" min="0" step="0.01" value="0" /></label>
+              <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Note (optional)<input id="expense-note" class="text-input" type="text" maxlength="100" placeholder="Optional details" /></label>
               <button class="btn btn-primary" type="submit">＋ Add Expense</button>
             </form>
             <div style="overflow-x:auto;margin-top:1rem;">
@@ -2913,25 +2921,6 @@
                 <tbody id="expense-list"><tr><td colspan="6" style="text-align:center;color:var(--text-muted);">No expenses added for this month.</td></tr></tbody>
               </table>
             </div>
-            <section style="margin-top:1.25rem;padding:1rem;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;" id="personal-expense-panel">
-              <div class="table-heading">🏠 Personal &amp; Household Expense Tracker</div>
-              <div class="table-meta-text" style="margin:.35rem 0 1rem;">Light bill, gas, rent, grocery आणि कोणाला दिलेले पैसे इथे नोंदवा. हे खर्च Zomato Net Profit पासून वेगळे ठेवले आहेत.</div>
-              <div class="kpi-grid" style="margin-bottom:1rem;">
-                <div class="kpi-card"><div class="kpi-title">Personal Expenses</div><div class="kpi-value tabular-nums" id="personal-expense-total">₹0</div></div>
-                <div class="kpi-card"><div class="kpi-title">Money Given</div><div class="kpi-value tabular-nums" id="personal-money-given">₹0</div></div>
-                <div class="kpi-card"><div class="kpi-title">To Receive Back</div><div class="kpi-value tabular-nums" id="personal-money-pending">₹0</div></div>
-              </div>
-              <form id="personal-expense-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.65rem;align-items:end;padding:1rem;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:12px;">
-                <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Date<input id="personal-exp-date" class="text-input" type="date" required /></label>
-                <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Type<select id="personal-exp-type" class="select-input"><option value="expense">Household Expense</option><option value="lent">Money Given (Recoverable)</option></select></label>
-                <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Category<select id="personal-exp-category" class="select-input"><option>Light Bill</option><option>Gas Bill</option><option>House Rent</option><option>Grocery</option><option>Mobile / Internet</option><option>Medical</option><option>Travel</option><option>Education</option><option>Money Given</option><option>Other</option></select></label>
-                <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Amount (₹)<input id="personal-exp-amount" class="text-input" type="number" min="0.01" step="0.01" required placeholder="e.g. 1200" /></label>
-                <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Person / Paid To<input id="personal-exp-person" class="text-input" type="text" maxlength="60" placeholder="Name (if applicable)" /></label>
-                <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Returned (₹)<input id="personal-exp-returned" class="text-input" type="number" min="0" step="0.01" value="0" /></label>
-                <label style="display:grid;gap:.35rem;font-size:.75rem;color:var(--text-secondary);">Note<input id="personal-exp-note" class="text-input" type="text" maxlength="100" placeholder="Optional details" /></label>
-                <button class="btn btn-primary" type="submit">＋ Save Personal Entry</button>
-              </form>
-            </section>
           </section>
 
           <!-- Exact Master Table Format (12 Columns) -->
@@ -3993,19 +3982,21 @@
 
         // Expense tracker
         document.getElementById("expense-entry-form").addEventListener("submit", addExpense);
-        document.getElementById("personal-expense-form").addEventListener("submit",addPersonalExpense);
-        document.getElementById("personal-expense-list").addEventListener("click",(e)=>{
-          const button=e.target.closest("button[data-personal-expense-id]");
-          if(button)deletePersonalExpense(button.dataset.personalExpenseId);
-        });
-        const personalDateInput=document.getElementById("personal-exp-date");
-        const personalToday=new Date();
-        personalDateInput.value=personalToday.getFullYear()+"-"+String(personalToday.getMonth()+1).padStart(2,"0")+"-"+String(personalToday.getDate()).padStart(2,"0");
-        document.getElementById("personal-exp-type").addEventListener("change",(e)=>{
-          const category=document.getElementById("personal-exp-category");
-          if(e.target.value==="lent")category.value="Money Given";
+        const expenseToday=new Date();
+        document.getElementById("expense-date").value=expenseToday.getFullYear()+"-"+String(expenseToday.getMonth()+1).padStart(2,"0")+"-"+String(expenseToday.getDate()).padStart(2,"0");
+        document.getElementById("expense-type").addEventListener("change",(e)=>{
+          const type=e.target.value;
+          const personWrap=document.getElementById("expense-person-wrap");
+          const returnedWrap=document.getElementById("expense-returned-wrap");
+          personWrap.style.display=type==="lent"?"grid":"none";
+          returnedWrap.style.display=type==="lent"?"grid":"none";
+          if(type==="lent")document.getElementById("expense-category").value="Money Given";
+          else if(type==="household")document.getElementById("expense-category").value="Light Bill";
+          else document.getElementById("expense-category").value="Food & Water";
         });
         document.getElementById("expense-list").addEventListener("click", (e) => {
+          const personalButton=e.target.closest("button[data-personal-expense-id]");
+          if(personalButton){deletePersonalExpense(personalButton.dataset.personalExpenseId);return;}
           const button = e.target.closest("button[data-expense-id]");
           if (button) deleteExpense(button.dataset.expenseId);
         });
@@ -4809,29 +4800,33 @@
 
       function addExpense(event) {
         event.preventDefault();
-        const date = document.getElementById("expense-date").value;
-        const category = document.getElementById("expense-category").value;
-        const amount = Number(document.getElementById("expense-amount").value);
-        const note = document.getElementById("expense-note").value.trim();
-        if (!date || !Number.isFinite(amount) || amount <= 0) {
-          showToast("Enter a valid expense date and amount.", "error");
-          return;
+        if(isMonthLocked(AppState.currentYear,AppState.currentMonth)){showToast("Unlock this month before adding entries.","error");return;}
+        const date=document.getElementById("expense-date").value;
+        const type=document.getElementById("expense-type").value;
+        const category=document.getElementById("expense-category").value;
+        const amount=Number(document.getElementById("expense-amount").value);
+        const note=document.getElementById("expense-note").value.trim();
+        const person=(document.getElementById("expense-person")?.value||"").trim();
+        const returned=Number(document.getElementById("expense-returned")?.value)||0;
+        const [year,month]=String(date).split("-").map(Number);
+        if(!date||year!==AppState.currentYear||month-1!==AppState.currentMonth){showToast("Choose a date in the currently selected month.","error");return;}
+        if(!Number.isFinite(amount)||amount<=0){showToast("Enter a valid amount.","error");return;}
+        if(type==="lent"&&(!person||returned<0||returned>amount)){showToast("Enter the person's name and check returned amount.","error");return;}
+        const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+        if(type==="work"){
+          if(!Array.isArray(AppState.monthData.expenses))AppState.monthData.expenses=[];
+          AppState.monthData.expenses.push({id,date,category,amount:Math.round(amount*100)/100,note});
+        }else{
+          if(!Array.isArray(AppState.monthData.personalExpenses))AppState.monthData.personalExpenses=[];
+          AppState.monthData.personalExpenses.push({id,date,type:type==="lent"?"lent":"expense",category,amount:Math.round(amount*100)/100,returned:type==="lent"?Math.round(returned*100)/100:0,person,note});
         }
-        const [year, month] = date.split("-").map(Number);
-        if (year !== AppState.currentYear || month - 1 !== AppState.currentMonth) {
-          showToast("Choose a date in the currently selected month.", "error");
-          return;
-        }
-        if (!Array.isArray(AppState.monthData.expenses)) AppState.monthData.expenses = [];
-        AppState.monthData.expenses.push({
-          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
-          date, category, amount: Math.round(amount * 100) / 100, note
-        });
-        saveMonthData(AppState.currentYear, AppState.currentMonth);
-        document.getElementById("expense-amount").value = "";
-        document.getElementById("expense-note").value = "";
-        renderAll();
-        showToast("Expense added. Net profit updated.");
+        saveMonthData(AppState.currentYear,AppState.currentMonth);
+        document.getElementById("expense-entry-form").reset();
+        document.getElementById("expense-date").value=date;
+        document.getElementById("expense-returned").value="0";
+        document.getElementById("expense-person-wrap").style.display="none";
+        document.getElementById("expense-returned-wrap").style.display="none";
+        renderAll();showToast("Expense added.");
       }
 
       function deleteExpense(expenseId) {
