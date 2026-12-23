@@ -4689,8 +4689,10 @@
               isAutomatic: true
             };
           });
-        const expenses = manualExpenses.concat(bikeRentExpenses);
-        const totalExpenses = expenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+        // Fixed electric bike rent remains included in totals and net profit,
+        // but is not listed as a separate expense entry.
+        const totalExpenses = manualExpenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
+          + bikeRentExpenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
         const netProfit = calcData.grandTotalActual - totalExpenses;
         const savingsGoal = Math.max(0, Number(AppState.monthData.savingsGoal) || 0);
         const savingsEntries = Array.isArray(AppState.monthData.savingsEntries) ? AppState.monthData.savingsEntries : [];
@@ -4739,7 +4741,7 @@
           pending: item.type === "lent" ? Math.max(0, (Number(item.amount) || 0) - Math.min(Number(item.amount) || 0, Number(item.returned) || 0)) : 0,
           isPersonal: true
         }));
-        const allEntries = expenses.concat(personalEntries).sort((a,b) => String(b.date).localeCompare(String(a.date)));
+        const allEntries = manualExpenses.concat(personalEntries).sort((a,b) => String(b.date).localeCompare(String(a.date)));
         if (!allEntries.length) {
           const row = document.createElement("tr");
           const cell = document.createElement("td");
