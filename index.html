@@ -2873,7 +2873,7 @@
             <div class="table-top-actions">
               <div>
                 <div class="table-heading">Expense Tracker &amp; Net Profit</div>
-                <div class="table-meta-text">Log your expenses manually. Net profit = earnings − expenses.</div>
+                <div class="table-meta-text">Electric bike rent auto-calculated on worked days: below ₹350 = ₹197, ₹350–₹999.99 = ₹172, ₹1,000+ = ₹152. Off days are not charged. Net profit = earnings − expenses.</div>
               </div>
             </div>
             <div class="kpi-grid" style="margin:0 0 1rem;">
@@ -4439,9 +4439,34 @@
       }
 
       // --- EXPENSE TRACKER ---
+      function getElectricBikeRent(earning) {
+        const amount = Number(earning) || 0;
+        if (amount < 350) return 197;
+        if (amount < 1000) return 172;
+        return 152;
+      }
+
       function renderExpenseTracker(calcData) {
         const manualExpenses = Array.isArray(AppState.monthData.expenses) ? AppState.monthData.expenses : [];
-        const expenses = manualExpenses;
+        // Auto-charge rent only on worked days; days marked Off are excluded.
+        const bikeRentExpenses = (calcData.rows || [])
+          .filter(row => row.total > 0 || [row.shift1, row.shift2, row.shift3].some(shift => {
+            const value = String(shift || "").trim().toLowerCase();
+            return value && !["off", "no", "0", "false", "—", "-"].includes(value);
+          }))
+          .map(row => {
+            const dateObj = new Date(AppState.currentYear, AppState.currentMonth, row.dayNum);
+            const date = dateObj.getFullYear() + "-" + String(dateObj.getMonth() + 1).padStart(2, "0") + "-" + String(dateObj.getDate()).padStart(2, "0");
+            return {
+              id: "auto-bike-rent-" + date,
+              date,
+              category: "Electric Bike Daily Rent",
+              note: "Auto · daily earning " + formatCurrency(row.total),
+              amount: getElectricBikeRent(row.total),
+              isAutomatic: true
+            };
+          });
+        const expenses = manualExpenses.concat(bikeRentExpenses);
         const totalExpenses = expenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
         const netProfit = calcData.grandTotalActual - totalExpenses;
         const savingsGoal = Math.max(0, Number(AppState.monthData.savingsGoal) || 0);
