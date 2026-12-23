@@ -3090,6 +3090,23 @@
           </section>
 </section>
 
+        <section class="report-card" id="mx-next-tools" style="margin-top:1rem;">
+          <h4>🚀 MotiX Smart Tools</h4>
+          <div class="kpi-grid" style="margin:.8rem 0;">
+            <div class="kpi-card"><div class="kpi-title">Smart Earning Alert</div><div class="kpi-value" id="mx-smart-alert">—</div><div class="kpi-subtext" id="mx-smart-alert-note">Daily target status</div></div>
+            <div class="kpi-card"><div class="kpi-title">Daily Net Profit</div><div class="kpi-value tabular-nums" id="mx-daily-profit">—</div><div class="kpi-subtext" id="mx-daily-profit-note">Income after daily rent and allocated expenses</div></div>
+            <div class="kpi-card"><div class="kpi-title">Yearly Performance</div><div class="kpi-value tabular-nums" id="mx-year-total">—</div><div class="kpi-subtext" id="mx-year-note">Year-to-date Zomato earnings</div></div>
+            <div class="kpi-card"><div class="kpi-title">Cloud Backup Reminder</div><div class="kpi-value" id="mx-cloud-status">Checking…</div><div class="kpi-subtext" id="mx-cloud-note">Google Sheets sync status</div></div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:.65rem;align-items:center;margin:.5rem 0 1rem;">
+            <button type="button" class="btn btn-secondary btn-sm" id="mx-weekly-pdf-btn">📄 Weekly PDF</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="mx-yearly-pdf-btn">📊 Yearly Report PDF</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="mx-month-lock-btn">🔒 Lock This Month</button>
+            <span class="form-help" id="mx-month-lock-status">Month editing is currently enabled.</span>
+          </div>
+          <p class="form-help">Milestone alerts: ₹500, ₹1,000 आणि ₹1,500 daily earning thresholds cross झाल्यावर notification दिसेल. Calendar मधील दिवसावर click करून note add/edit करा.</p>
+        </section>
+
         <!-- ================= SETTINGS & BACKUP VIEW ================= -->
         <section id="view-settings" style="display: none;">
           <div class="settings-tabs">
@@ -3505,6 +3522,7 @@
       }
 
       function triggerSavedIndicator(isSynced = true) {
+        if(isSynced) localStorage.setItem("motix_last_cloud_sync",String(Date.now()));
         const indicator = document.getElementById("save-status-text");
         const dot = document.getElementById("sync-dot");
         if (indicator) {
@@ -3738,7 +3756,89 @@
         }
       }
 
+      function isMonthLocked(year, month) {
+        return localStorage.getItem("motix_month_lock_" + year + "_" + month) === "1";
+      }
+
+      function toggleCurrentMonthLock() {
+        const key="motix_month_lock_"+AppState.currentYear+"_"+AppState.currentMonth;
+        const locked=localStorage.getItem(key)==="1";
+        if(locked) localStorage.removeItem(key);
+        else localStorage.setItem(key,"1");
+        renderMotixTools();
+        showToast(locked?"Month unlocked.":"Month locked against accidental edits.");
+      }
+
+      function renderMotixTools() {
+        const y=AppState.currentYear,m=AppState.currentMonth,locked=isMonthLocked(y,m);
+        const lockBtn=document.getElementById("mx-month-lock-btn");
+        const lockStatus=document.getElementById("mx-month-lock-status");
+        if(lockBtn) lockBtn.textContent=locked?"🔓 Unlock This Month":"🔒 Lock This Month";
+        if(lockStatus) lockStatus.textContent=locked?"This month is locked. Changes will be discarded.":"Month editing is currently enabled.";
+        const calc=calculateMonthRows(),today=new Date();
+        const isCurrent=today.getFullYear()===y&&today.getMonth()===m;
+        const day=isCurrent?today.getDate():Math.min(today.getDate(),calc.totalDays);
+        const todayData=AppState.monthData.days?.[day]||{};
+        const dailyEarn=Number(todayData.zomato)||0;
+        const dailyTarget=calc.dailyTarget;
+        const smart=document.getElementById("mx-smart-alert");
+        if(smart) smart.textContent=isCurrent?(dailyEarn>=dailyTarget&&dailyTarget>0?"Target reached":"Below daily target"):"Selected month";
+        const smartNote=document.getElementById("mx-smart-alert-note");
+        if(smartNote) smartNote.textContent=isCurrent?"Today "+formatCurrency(dailyEarn)+" / "+formatCurrency(dailyTarget):"Select current month for live alert";
+        const dailyRent=getElectricBikeRent(dailyEarn);
+        const manual=(AppState.monthData.expenses||[]).filter(e=>String(e.date||"").slice(0,7)===y+"-"+String(m+1).padStart(2,"0"));
+        const dailyManual=manual.filter(e=>Number(String(e.date).slice(8,10))===day).reduce((n,e)=>n+(Number(e.amount)||0),0);
+        const dp=document.getElementById("mx-daily-profit");
+        if(dp) dp.textContent=formatCurrency(dailyEarn-dailyRent-dailyManual);
+        const dpn=document.getElementById("mx-daily-profit-note");
+        if(dpn) dpn.textContent=formatCurrency(dailyEarn)+" income − "+formatCurrency(dailyRent+dailyManual)+" costs · day "+day;
+        let yearTotal=0,yearExpenses=0,monthsFound=0;
+        for(let mm=0;mm<12;mm++){
+          let md={days:{},expenses:[]};
+          try{md=JSON.parse(localStorage.getItem(getMonthStorageKey(y,mm))||"null")||md;}catch(e){}
+          if(y===AppState.currentYear&&mm===AppState.currentMonth)md=AppState.monthData;
+          if(Object.keys(md.days||{}).length||Number(md.monthlyTarget)>0)monthsFound++;
+          Object.values(md.days||{}).forEach(d=>yearTotal+=Number(d?.zomato)||0);
+          (md.expenses||[]).forEach(e=>yearExpenses+=Number(e.amount)||0);
+          Object.values(md.days||{}).forEach(d=>yearExpenses+=getElectricBikeRent(Number(d?.zomato)||0));
+        }
+        const yt=document.getElementById("mx-year-total"),yn=document.getElementById("mx-year-note");
+        if(yt)yt.textContent=formatCurrency(yearTotal);
+        if(yn)yn.textContent=y+" · "+monthsFound+" months with records · estimated recorded expenses "+formatCurrency(yearExpenses);
+        const cloud=document.getElementById("mx-cloud-status"),cloudNote=document.getElementById("mx-cloud-note");
+        const cfg=getGoogleSyncConfig(),last=Number(localStorage.getItem("motix_last_cloud_sync")||0),age=last?Date.now()-last:Infinity;
+        if(cloud)cloud.textContent=!cfg.url||!cfg.key?"Not configured":age<86400000?"Backed up":"Backup due";
+        if(cloudNote)cloudNote.textContent=!cfg.url||!cfg.key?"Set Google Sheets URL and Secret Key in Settings":last?"Last successful sync: "+new Date(last).toLocaleString():"No successful sync recorded on this device";
+      }
+
       function saveMonthData(year, month) {
+        const key = getMonthStorageKey(year, month);
+        if(isMonthLocked(year,month)) {
+          try { AppState.monthData=JSON.parse(localStorage.getItem(key)||"null")||{monthlyTarget:AppState.settings.defaultMonthlyTarget,days:{},expenses:[]}; } catch(e) {}
+          showToast("This month is locked. Unlock it before editing.","error");
+          renderAll();
+          return;
+        }
+        try {
+          const previous=JSON.parse(localStorage.getItem(key)||'{"days":{}}');
+          AppState.monthData._syncUpdatedAt = Date.now();
+          localStorage.setItem(key, JSON.stringify(AppState.monthData));
+          triggerSavedIndicator(false);
+          const date=new Date(),sameMonth=date.getFullYear()===year&&date.getMonth()===month;
+          if(sameMonth) {
+            const day=String(date.getDate()),before=Number(previous.days?.[day]?.zomato)||0,after=Number(AppState.monthData.days?.[day]?.zomato)||0;
+            [500,1000,1500].forEach(mark=>{const alertKey="motix_milestone_"+year+"_"+month+"_"+day+"_"+mark;if(before<mark&&after>=mark&&!localStorage.getItem(alertKey)){localStorage.setItem(alertKey,"1");showToast("🎉 Daily earning milestone reached: "+formatCurrency(mark));}});
+          }
+        } catch (e) {
+          console.error("Error saving month data", e);
+        }
+
+        clearTimeout(syncDebounceTimer);
+        syncDebounceTimer = setTimeout(() => {
+          pushMonthDataToServer(year, month);
+        }, 350);
+      }
+
         const key = getMonthStorageKey(year, month);
         try {
           AppState.monthData._syncUpdatedAt = Date.now();
@@ -3754,6 +3854,9 @@
           pushMonthDataToServer(year, month);
         }, 350);
       }
+
+      // Re-evaluate the cloud reminder whenever the periodic sync completes.
+      window.addEventListener("focus",()=>{if(document.getElementById("mx-cloud-status"))renderMotixTools();});
 
       // --- INITIALIZATION ---
       function initApp() {
@@ -3903,6 +4006,13 @@
 
         const pdfReportButton=document.getElementById("mx-pdf-report-btn");
         if(pdfReportButton)pdfReportButton.addEventListener("click",()=>{renderReports();window.print();});
+        const lockButton=document.getElementById("mx-month-lock-btn");
+        if(lockButton)lockButton.addEventListener("click",toggleCurrentMonthLock);
+        const weeklyPdf=document.getElementById("mx-weekly-pdf-btn");
+        if(weeklyPdf)weeklyPdf.addEventListener("click",()=>{document.body.classList.add("motix-weekly-print");renderReports();window.print();document.body.classList.remove("motix-weekly-print");});
+        const yearlyPdf=document.getElementById("mx-yearly-pdf-btn");
+        if(yearlyPdf)yearlyPdf.addEventListener("click",()=>{renderMotixTools();window.print();});
+
         
         // Navigation Bar Tabs
         document.getElementById("nav-tracker-btn").addEventListener("click", (e) => {
@@ -4663,6 +4773,21 @@
           grid.appendChild(cell);
         });
         document.getElementById("calendar-month-total").textContent = formatCurrency(calcData.grandTotalActual);
+        grid.querySelectorAll(".earning-calendar-day:not(.empty)").forEach((cell,index)=>{
+          const dayNum=Number(cell.querySelector(".day-num")?.textContent);
+          const note=String(AppState.monthData.days?.[dayNum]?.note||"");
+          if(note){const marker=document.createElement("small");marker.textContent="📝";marker.title=note;cell.appendChild(marker);}
+          cell.style.cursor="pointer";
+          cell.addEventListener("click",()=>{
+            if(isMonthLocked(AppState.currentYear,AppState.currentMonth)){showToast("Unlock this month to edit calendar notes.","error");return;}
+            const current=String(AppState.monthData.days?.[dayNum]?.note||"");
+            const next=window.prompt("Calendar note for "+dayNum+" "+MONTH_NAMES[AppState.currentMonth]+" (leave blank to remove):",current);
+            if(next===null)return;
+            if(!AppState.monthData.days[dayNum])AppState.monthData.days[dayNum]={shift1:"Off",shift2:"Off",shift3:"Off",zomato:0};
+            AppState.monthData.days[dayNum].note=next.trim();
+            saveMonthData(AppState.currentYear,AppState.currentMonth);renderAll();
+          });
+        });
       }
 
       // --- RENDER KPI DASHBOARD CARDS ---
@@ -5249,6 +5374,7 @@
       function renderReports() {
         const calcData = calculateMonthRows();
         renderMotixAdvancedReports(calcData);
+        renderMotixTools();
         const { totalDays, monthlyTarget, dailyTarget, rows, grandTotalActual } = calcData;
 
         // 1. Monthly Summary
