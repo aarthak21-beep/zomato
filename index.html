@@ -5890,7 +5890,8 @@
           }
         } catch (err) {
           console.error("Google Drive backup failed:", err);
-          showToast("JSON downloaded, but Google Drive backup failed. Check Apps Script setup.", "error");
+          const detail = err && err.message ? err.message : "Unknown error";
+          showToast("JSON downloaded; Drive backup failed: " + detail, "error");
         }
       }
 
