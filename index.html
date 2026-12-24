@@ -4697,9 +4697,8 @@
 
       function renderExpenseTracker(calcData) {
         const manualExpenses = Array.isArray(AppState.monthData.expenses) ? AppState.monthData.expenses : [];
-        // Bike rent accrues daily from 25-12-2027, including Off days,
+        // Bike rent accrues daily from the 25th of every month, including Off days,
         // but never charges future dates in the selected month.
-        const bikeRentStart = "2027-12-25";
         const rentToday = new Date();
         const selectedMonthStart = new Date(AppState.currentYear, AppState.currentMonth, 1);
         const currentMonthStart = new Date(rentToday.getFullYear(), rentToday.getMonth(), 1);
@@ -4714,7 +4713,7 @@
           .map(row => {
             const dateObj = new Date(AppState.currentYear, AppState.currentMonth, row.dayNum);
             const date = dateObj.getFullYear() + "-" + String(dateObj.getMonth() + 1).padStart(2, "0") + "-" + String(dateObj.getDate()).padStart(2, "0");
-            if (date < bikeRentStart) return null;
+            if (row.dayNum < 25) return null;
             return {
               id: "auto-bike-rent-" + date,
               date,
@@ -5576,7 +5575,7 @@
           const lastDay=new Date(year,month+1,0).getDate();let bike=0;
           for(let day=1;day<=lastDay;day++){
             const date=year+"-"+String(month+1).padStart(2,"0")+"-"+String(day).padStart(2,"0");
-            if(date<"2027-12-25"||date>todayKey)continue;
+            if(day<25||date>todayKey)continue;
             const rent=getElectricBikeRent(Number(data.days?.[day]?.zomato)||0);
             bike+=rent;addCategory("Electric Bike Rent",monthKey,rent);
           }
@@ -5627,8 +5626,7 @@
       function mxBikeRentTotal(data,year,month,cutoff){
         const days=new Date(year,month+1,0).getDate();let total=0;
         for(let d=1;d<=Math.min(days,cutoff);d++){
-          const dt=year+"-"+String(month+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
-          if(dt<"2027-12-25")continue;
+          if(d<25)continue;
           total+=getElectricBikeRent(Number(data.days?.[d]?.zomato)||0);
         }return total;
       }
@@ -5646,7 +5644,7 @@
             const day=String(r.dayNum).padStart(2,"0");
             const dated=(arr)=>mxMoneyTotal((Array.isArray(arr)?arr:[]).filter(x=>String(x.date||"").slice(-2)===day));
             run+=dated(data.extraIncome)-dated(data.expenses)-dated(data.personalExpenses);
-            if(r.dateStr>="2027-12-25")run-=getElectricBikeRent(r.total);
+            if(r.dayNum>=25)run-=getElectricBikeRent(r.total);
             cells.push({day,value:run});
           });
           dailyGrid.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:.4rem;">'+cells.map(c=>'<div style="padding:.55rem;border:1px solid var(--border-subtle);border-radius:8px;background:'+(c.value<0?'rgba(244,63,94,.12)':'rgba(16,185,129,.10)')+'"><small style="color:var(--text-muted)">Day '+c.day+'</small><strong class="tabular-nums" style="display:block;font-size:.8rem;color:'+(c.value<0?'var(--red-neg)':'var(--green-pos)')+'">'+formatCurrency(c.value)+'</strong></div>').join('')+'</div>';
