@@ -5848,7 +5848,7 @@
       }
 
       // --- JSON BACKUP & RESTORE ---
-      function downloadJSONBackup() {
+      async function downloadJSONBackup() {
         const fullBackup = {
           exportTimestamp: new Date().toISOString(),
           version: "1.0",
@@ -5871,15 +5871,27 @@
           }
         }
 
-        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(fullBackup, null, 2));
+        const fileName = `motix_backup_${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+        const dataStr = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(fullBackup, null, 2));
         const downloadAnchor = document.createElement("a");
         downloadAnchor.setAttribute("href", dataStr);
-        downloadAnchor.setAttribute("download", `zomato_tracker_backup_${new Date().toISOString().slice(0, 10)}.json`);
+        downloadAnchor.setAttribute("download", fileName);
         document.body.appendChild(downloadAnchor);
         downloadAnchor.click();
         downloadAnchor.remove();
 
-        showToast("Full JSON Backup downloaded!");
+        // Also ask the connected Apps Script to create a Drive backup from all cloud-synced months.
+        try {
+          const result = await googleSheetRequest({ action: "backup" });
+          if (result && result.fileUrl) {
+            showToast("JSON downloaded and Google Drive backup saved!");
+          } else {
+            showToast("JSON downloaded. Drive backup needs the Apps Script update.", "error");
+          }
+        } catch (err) {
+          console.error("Google Drive backup failed:", err);
+          showToast("JSON downloaded, but Google Drive backup failed. Check Apps Script setup.", "error");
+        }
       }
 
       // --- ZOMATO PARTNER SCREENSHOT IMPORT (DAILY VIEW) ---
